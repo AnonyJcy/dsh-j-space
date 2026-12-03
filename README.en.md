@@ -6,28 +6,48 @@
 
 [简体中文](<README.md>) | **English**
 
-Use [J-Space Cognition Suite](https://github.com/Tiger3807861189/J-Space-Cognition-Suite) in DeepSeek Harness. Install the package, then choose **J-Space Cognition Suite** when creating a session.
+> **In short**: A native DeepSeek Harness (DSH) agent preset for [J-Space Cognition Suite](https://github.com/Tiger3807861189/J-Space-Cognition-Suite)—giving your agent a structured way to **plan, track progress on disk, and verify its work** across long, complex tasks.
 
-J-Space provides workflows for breaking down problems, exploring repositories, keeping task notes, and checking results. This package brings the original modules, controller, and workspace ledger to DSH. DSH provides models, tools, permissions, and built-in Agent Teams.
+---
 
-The upstream project maintains J-Space itself. This repository maintains the DSH integration.
+## What problem does it solve?
 
-## Install
+A standard chat session works great for quick questions, but on multi-file refactors, long debugging sessions, or multi-agent work, it's easy for an agent to drift, forget earlier constraints, or skip verification. `dsh-j-space` brings the full upstream J-Space SV1 suite into DSH—keeping your existing models, tools, and permissions intact while adding **structured reasoning and persistent task state**:
 
-Version 1.2.7 was verified on **DSH 0.2.2-rc.5 / Cordis 4.1.0**. Use **Node.js 24.9 or later**. The commands pin the verified versions.
+| Task type | How the J-Space preset handles it |
+| --- | --- |
+| **Quick question / one-line fix** | Runs at `low`—direct answer, no extra ceremony |
+| **Small, well-scoped task** | Runs at `medium`—loads 1–2 relevant modules and checks delivery before finishing |
+| **Multi-file refactor / long session** | Runs at `high`—maintains `.jspace/control.json` and `CONTROL.md` with goals, evidence, and checkpoints so context compaction won't wipe progress |
+| **Complex integration / independent review** | Runs at `xhigh`—works with DSH subagents and Agent Teams, requiring independent verification before accepting results |
+
+All **13 specialized modules** (repository mapping, deep reasoning, empirical comparison, security analysis, drift prevention, review orchestration, etc.) and **7 reference guides** are included and loaded on demand as the task calls for them.
+
+---
+
+## Quick start in 3 steps
+
+**Requirements**: DSH `0.2.2-rc.5` (Cordis `4.1.0`) and Node.js `24.9+`. Running the persistent controller or verification scripts requires Python `3.10+`.
+
+**1. Add the plugin to DSH**
 
 ```bash
-# Skip this if you already run the matching DSH version
+# Skip this if you already have the matching DSH version installed
 npm install -g @deepseek-ai/dsh@0.2.2-rc.5
 
+# Replace `web` with your profile name if you use a custom one
 dsh plugin --profile web add @anonyjcy/dsh-j-space@1.2.7
 ```
 
-For an existing deployment, upgrade the installation that actually starts your DSH process and back up custom settings first. Replace `web` with your profile name if needed.
+**2. Restart DSH Web**
 
-Restart DSH Web, create a session, and select **J-Space Cognition Suite** under **Agent Preset**. Installing the npm package in an ordinary project does not register it with DSH. There is no additional legacy `install` step.
+Restart your DSH deployment so the new preset is picked up (if upgrading an existing setup, back up any custom settings first).
 
-The original controller and verification scripts require **Python 3.10+**.
+**3. Pick the preset in a new session**
+
+Open a new session and select **J-Space Cognition Suite** under **Agent Preset**.
+
+> Note: Register the plugin with `dsh plugin add`—running `npm install` inside an ordinary project folder will not register the preset in DSH. There is no separate legacy `install` step anymore.
 
 <details>
 <summary>Install from a local checkout</summary>
@@ -38,54 +58,67 @@ cd dsh-j-space
 dsh plugin --profile web add "$PWD"
 ```
 
-DSH registers the preset through the [bundle configuration](<cordis.patch.yml>) and reads the [packaged skills](<preset/skills/j-space/>) directly. No manual copying is needed.
+DSH registers the preset through [cordis.patch.yml](<cordis.patch.yml>) and reads the skill files directly from [preset/skills/j-space/](<preset/skills/j-space/>)—no manual copying required.
 
 </details>
 
-## Using Agent Teams
+---
 
-J-Space loads the standard DSH subagent tools. Use `subagent` and `subagent_fork` for delegation, and `list_agents`, `send_message`, and `wait_agent` for discovery, communication, and waiting. Follow the current user request, host instructions, and runtime limits when delegating. Standard Web presets disable `interrupt_agent` by default.
+## How it fits with DSH
 
-Turn on **Use Agent Teams** in the root session to enable the shared task board and Team guidance throughout the subagent tree. The standard subagent tools are available with Team mode off. Use addresses from `list_agents` when sending messages or assigning task owners, and use the current revision when updating a task. See the [DSH rc.5 Team tool reference](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.2-rc.5/packages/team/tool-agent-team/README.md).
+- **Models, tools, and permissions**: Handled entirely by your existing DSH setup. This preset does not override them.
+- **Built-in Agent Teams**: Ships with DSH's standard subagent tools (`subagent`, `subagent_fork`, `list_agents`, `send_message`, `wait_agent`; `interrupt_agent` stays off by default on Web). Turn on **Use Agent Teams** in the root session to unlock the shared task board and Team guidance; with Team mode off, regular subagent tools still work.
+- **Faithful to upstream**: Upstream J-Space is maintained by [Tiger3807861189/J-Space-Cognition-Suite](https://github.com/Tiger3807861189/J-Space-Cognition-Suite); this repository maintains the DSH integration, pinned to SV1 commit [b2023124](https://github.com/Tiger3807861189/J-Space-Cognition-Suite/tree/b2023124a1fa08278e3ee82aefa8ed9faeade995). Of the 26 upstream skill files, 25 are byte-for-byte unchanged—only [SKILL.md](<preset/skills/j-space/SKILL.md>) adds a removable DSH binding block.
+- **Clear boundaries**:
+  - Installing this preset does **not** install host event hooks; the persistent controller relies on the agent invoking it cooperatively per the protocol.
+  - The packaged archive is for integrity checks and lossless restoration—it does **not** shrink prompt text or save model tokens.
+  - The upstream [GLM-5.3-Flash](https://github.com/Tiger3807861189/GLM-5.3-Flash-J-Space-Capability-Realization-Report) and [DeepSeek-V4](https://github.com/Tiger3807861189/DeepSeek-V4-J-Space-Capability-Realization-Report) reports describe upstream experiments, not measurements of this DSH package; this project has not reproduced their performance or token-efficiency numbers.
 
-The original [orchestration module](<preset/skills/j-space/modules/orchestration.md>) stays in place. It records work and review evidence, rather than managing a second team. Participants still need their own source reads, second consideration, and independent acceptance. The controller's `agent add` / `retire` commands record evidence roles; they do not create or stop DSH members.
+---
 
-Use `workflow` for explicitly requested batch orchestration. Use the standard subagent tools to create teammates. See the [DSH integration notes](<preset/skills/j-space/integration/dsh.md>).
+## More guides & maintenance
 
-## Updating from older releases
+<details>
+<summary>Working with DSH Agent Teams</summary>
 
-Run the install command above in the same profile and restart DSH Web. Existing J-Space sessions can retry the affected turn.
+- When Team mode is enabled, use addresses from `list_agents` to message teammates or assign owners, and include the latest revision when updating shared tasks. See the [DSH rc.5 Team tool reference](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.2-rc.5/packages/team/tool-agent-team/README.md).
+- The original [orchestration module](<preset/skills/j-space/modules/orchestration.md>) stays in place to track participant work and independent acceptance evidence—it is not a separate team manager. Controller commands like `agent add` and `retire` only update the ledger; they do not spawn or stop DSH teammates.
+- Reserve `workflow` for explicitly requested batch orchestration; use the standard subagent tools to spin up teammates. See [DSH integration notes](<preset/skills/j-space/integration/dsh.md>) for the full mapping.
 
-If your custom configuration overrides J-Space `config.plugins`, merge the three subagent tool rows from the new `delegation` group. In older custom presets, remove `Your working directory is {{cwd}}.` from the persona suffix if present. DSH supplies the current directory through runtime context. DSH 0.2.2-rc.5 includes Agent Teams, so you can remove the older `@deepseek-ai/dsh-experimental-agent-team-profile` entry.
+</details>
 
-Keep existing `.jspace/control.json` files and task records.
+<details>
+<summary>Upgrading from older releases</summary>
 
-The [legacy CLI](<bin/cli.js>) is still included, but it only manages a file copy under `$DSH_HOME/.agent-presets/j-space`. Its `status` / `verify` commands cannot tell whether the current DSH preset is registered; check the new-session menu instead. The standalone Cordis deployment plugin also copies legacy files rather than registering a modern preset.
+Re-run the `dsh plugin add` command above in the same profile and restart DSH Web. Existing `.jspace/control.json` files and task records can stay as-is.
 
-Release history is in the [changelog](<CHANGELOG.md>).
+If you maintain custom configuration overrides, check these three items:
+1. If you override J-Space's `config.plugins`, merge the three subagent tool rows from the updated `delegation` group.
+2. If an older custom persona suffix still contains `Your working directory is {{cwd}}.`, remove it—DSH now injects the working directory via runtime context.
+3. DSH `0.2.2-rc.5` bundles Agent Teams natively, so you can remove the older `@deepseek-ai/dsh-experimental-agent-team-profile` entry.
 
-## Original J-Space files
+The [legacy CLI](<bin/cli.js>) and standalone Cordis deployment plugin are still shipped, but they only manage a legacy file copy under `$DSH_HOME/.agent-presets/j-space` and cannot verify modern preset registration—check the new-session menu instead. Full release history is in [CHANGELOG.md](<CHANGELOG.md>).
 
-This package uses upstream SV1 at commit [b2023124](https://github.com/Tiger3807861189/J-Space-Cognition-Suite/tree/b2023124a1fa08278e3ee82aefa8ed9faeade995). All 13 modules, seven references, original examples, controller, and full reread routines are retained.
+</details>
 
-Of the 26 original skill files, 25 are byte-for-byte unchanged. The [skill entry](<preset/skills/j-space/SKILL.md>) adds a removable DSH note, with separate [integration notes](<preset/skills/j-space/integration/dsh.md>). A [compressed archive](<vendor/j-space/canonical.tar.gz>) and [hash manifest](<vendor/j-space/manifest.json>) preserve the originals for verification and restoration.
+<details>
+<summary>Verifying and restoring upstream files</summary>
 
-The archive compresses files, not model input. It does not replace original text with summaries or reduce the tokens needed to read it. Original repeated prompts and scheduled full rereads are unchanged.
-
-Run these commands from the installed package root to verify the files or restore the archive:
+Run these from the installed package root to verify runtime files against [manifest.json](<vendor/j-space/manifest.json>) or restore the unmodified upstream tree from [canonical.tar.gz](<vendor/j-space/canonical.tar.gz>):
 
 ```bash
 python3 -B tools/upstream_integrity.py verify --runtime preset/skills/j-space --adapters vendor/j-space/adapters.json
 
-# The destination must not already exist
+# The output directory must not already exist
 python3 -B tools/upstream_integrity.py expand --output /tmp/j-space-original-restored
 ```
 
-The agent still needs to follow the controller protocol. Installing the preset does not install host event hooks that enforce it automatically.
+</details>
 
-## Development and tests
+<details>
+<summary>Development and tests</summary>
 
-Run these from a full checkout. The npm package includes runtime files and the [integrity utility](<tools/upstream_integrity.py>), but not the development test harnesses.
+Run from a full Git checkout (the published npm package includes runtime files and [upstream_integrity.py](<tools/upstream_integrity.py>), but omits the development test harnesses):
 
 ```bash
 pnpm install
@@ -97,19 +130,17 @@ pnpm run test:lossless
 pnpm run test:upstream
 ```
 
-With a separately installed, isolated DSH host, you can also check the official configuration and native installation:
+With an isolated DSH host installation, you can also run the host-compatibility check and end-to-end native install smoke test:
 
 ```bash
 pnpm run test:host /path/to/isolated-host/node_modules 0.2.2-rc.5
 pnpm run test:install /path/to/isolated-host/node_modules /absolute/plugin.tgz 0.2.2-rc.5
 ```
 
-The smoke test creates a session in a temporary profile and checks native installation, preset and skill loading, persona rendering, and the session's tool catalog as Team mode is toggled.
+</details>
 
-## Evaluation reports
-
-The upstream author has published reports for [GLM-5.3-Flash](https://github.com/Tiger3807861189/GLM-5.3-Flash-J-Space-Capability-Realization-Report) and [DeepSeek-V4](https://github.com/Tiger3807861189/DeepSeek-V4-J-Space-Capability-Realization-Report). These describe upstream experiments, not measurements of this DSH integration. This project has not reproduced their performance or token-efficiency results.
+---
 
 ## Licenses
 
-The DSH wrapper is [MIT](<LICENSE>); upstream-authored J-Space code and text are [Apache-2.0](<vendor/j-space/LICENSE>). Third-party quotations and trace excerpts are excluded from those grants and remain subject to their own rights and terms. See [NOTICE](<NOTICE.md>) and the [upstream third-party notices](<vendor/j-space/THIRD_PARTY_NOTICES.md>) for sources and scope.
+The DSH wrapper code is licensed under [MIT](<LICENSE>); upstream-authored J-Space code and text remain under [Apache-2.0](<vendor/j-space/LICENSE>). Third-party quotations and trace excerpts are excluded from these grants and remain subject to their respective rights and terms—see [NOTICE.md](<NOTICE.md>) and the [upstream third-party notices](<vendor/j-space/THIRD_PARTY_NOTICES.md>).
