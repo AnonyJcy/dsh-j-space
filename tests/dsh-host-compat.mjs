@@ -27,29 +27,17 @@ const warnings = []
 const warn = (...args) => warnings.push(args)
 const preset = jspacePatch[0].insert[0]
 const plugins = preset.config.plugins
-// Host releases before 0.2.2 dropped list-agents from the standard preset; keep it
-// optional so the same parity contract covers both the RC line and the 0.2.2 alpha.
-const removed = ['tool-subagent-control', 'tool-subagent-list-agents', 'tool-subagent', 'tool-subagent-fork']
 const bundleSkillExpression = "process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(new URL('package.json', baseUrl)).resolve('@anonyjcy/dsh-j-space/package.json')), 'preset/skills')"
 const flatten = entries => entries.flatMap(entry => [entry, ...(entry.group ? flatten(entry.config ?? []) : [])])
 const all = flatten(plugins)
-assert(all.every(entry => !/subagent|ralph|agent-team/.test(entry.name)), 'No preset-owned Team/direct delegation tools')
+assert(all.every(entry => !/ralph|agent-team/.test(entry.name)), 'Only the host composes Team services')
 // Persona and packaged skill directory are J-Space's own; the preset-manager gate
 // is a host-version-specific profile expression. Those rows are owned locally, so
 // they are compared by presence and identity rather than against host defaults.
 const owned = ['persona', 'skill-filesystem', 'tool-plugin-manager']
 
-// All official standard rows are retained apart from the intentional Team split.
 const officialPlugins = standardPatch[0].insert[0].config.plugins
 const officialDelegation = officialPlugins.find(entry => entry.id === 'delegation')
-for (const id of removed) {
-  if (!officialDelegation.config.some(entry => entry.id === id)) {
-    assert(!flatten(plugins).some(entry => entry.id === id), 'Row removed upstream must not be reintroduced: ' + id)
-  }
-}
-const expected = structuredClone(officialPlugins)
-expected.find(entry => entry.id === 'delegation').config = officialDelegation.config.filter(entry => !removed.includes(entry.id))
-for (const id of owned) expected.find(entry => entry.id === id).config = plugins.find(entry => entry.id === id).config
 const normalize = entries => flatten(entries).map(entry => {
   const result = structuredClone(entry)
   if (result.group) delete result.config
@@ -60,7 +48,8 @@ const normalize = entries => flatten(entries).map(entry => {
   }
   return result
 }).sort((a, b) => a.id.localeCompare(b.id))
-assert.deepEqual(normalize(plugins), normalize(expected), 'Parity with actual DSH standard minus direct delegation')
+assert.deepEqual(normalize(plugins), normalize(officialPlugins), 'Parity with the installed DSH standard preset')
+assert.deepEqual(plugins.find(entry => entry.id === 'delegation'), officialDelegation, 'Standard scoped delegation and workflow group')
 assert.deepEqual(
   Object.fromEntries(owned.map(id => [id, flatten(plugins).find(entry => entry.id === id)?.config])),
   {
@@ -74,16 +63,19 @@ const normalizedLegacy = structuredClone(legacy)
 normalizedLegacy.find(entry => entry.id === 'skill-filesystem').config = plugins.find(entry => entry.id === 'skill-filesystem').config
 assert.deepEqual(normalizedLegacy, plugins)
 
-// DSH 0.2.2-rc.4 includes the Team runtime in the host composition.
+// Web composes Team services in the host and standard delegation tools in each preset.
 const composed = applyEntryPatches([], [...basePatch, ...webPatch, ...jspacePatch], warn)
 assert.deepEqual(composed.find(entry => entry.id === 'preset-j-space').config.plugins, plugins)
+const hostRows = flatten(composed)
 for (const id of ['agent-team', 'tool-agent-team', 'ui-agent-team']) {
-  const rows = flatten(composed).filter(entry => entry.id === id && !entry.disabled)
+  const rows = hostRows.filter(entry => entry.id === id && !entry.disabled)
   assert.equal(rows.length, 1, id + ' composed exactly once by the host')
 }
-const workflow = all.find(entry => entry.id === 'delegation')
-assert.deepEqual(workflow.isolate, { workflowEngine: true })
-assert.deepEqual(workflow.config.map(entry => entry.id), ['workflow-ptc', 'tool-workflow'])
+for (const id of ['tool-subagent-control', 'tool-subagent', 'tool-subagent-fork']) {
+  const rows = hostRows.filter(entry => entry.id === id)
+  assert.equal(rows.length, 1, id + ' has one base row')
+  assert.equal(rows[0].disabled, true, id + ' is scoped to the Web preset')
+}
 assert.equal(preset.name, '@deepseek-ai/dsh-agent-preset')
 // Discover the actual installed baseline, or enforce an explicit release version.
 // Every coupled official package must still match; composition parity above is

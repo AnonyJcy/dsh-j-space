@@ -1,4 +1,4 @@
-# @anonyjcy/dsh-j-space — DSH 0.2.2 preset bundle patch (validated on 0.2.2-rc.4).
+# @anonyjcy/dsh-j-space — DSH 0.2.2 preset bundle patch (validated on 0.2.2-rc.5).
 #
 # A preset is a declaration row carried by a bundle patch. Since DSH 0.1.7 nothing
 # reads `$DSH_HOME/.agent-presets/`, so the previous shape of this file — a row
@@ -164,12 +164,9 @@
                   headChars: 4096
                   tailChars: 1024
 
-          # ── official batch workflows ────────────────────────────────────────────────
-          # Direct delegation, team membership and coordination belong to the official
-          # DSH Agent Teams host plugin. Do not mount preset-local subagent/control rows:
-          # host profile patches do not traverse a preset's config.plugins composition.
-          # Keep the official workflow engine for explicitly requested batch workflows;
-          # workflow children are not Team members and must not be used as a Team fallback.
+          # ── standard DSH delegation ─────────────────────────────────────────────────
+          # Web scopes the standard subagent tools to the preset. The host owns
+          # the subagent runtime and gates shared task tools on the root's Team mode.
 
           - id: delegation
             name: cordis:group
@@ -177,6 +174,22 @@
             isolate:
               workflowEngine: true
             config:
+              - id: tool-subagent-control
+                name: '@deepseek-ai/dsh-tool-subagent-control'
+                config:
+                  interrupt: false
+              - id: tool-subagent
+                name: '@deepseek-ai/dsh-tool-subagent'
+                config:
+                  provider: spawn
+                  toolName: subagent
+                  modelSelection: true
+                  modelDiscovery: true
+              - id: tool-subagent-fork
+                name: '@deepseek-ai/dsh-tool-subagent'
+                config:
+                  provider: fork
+                  toolName: subagent_fork
               - id: workflow-ptc
                 name: '@deepseek-ai/dsh-workflow-ptc'
                 config:

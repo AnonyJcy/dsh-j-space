@@ -14,13 +14,13 @@ J-Space 本身由上游项目维护，这个仓库负责 DSH 适配。
 
 ## 安装
 
-1.2.6 已在 **DSH 0.2.2-rc.4 / Cordis 4.1.0** 上验证。请使用 **Node.js 24.9 或更新版本**。命令固定 DSH 版本，`next` 标签当前指向 `0.2.2-rc.4`，`latest` 仍指向 `0.2.2-rc.1`。
+1.2.7 已在 **DSH 0.2.2-rc.5 / Cordis 4.1.0** 上验证。请使用 **Node.js 24.9 或更新版本**。以下命令固定了验证过的版本。
 
 ```bash
 # 已使用对应 DSH 版本时，可以跳过这一条
-npm install -g @deepseek-ai/dsh@0.2.2-rc.4
+npm install -g @deepseek-ai/dsh@0.2.2-rc.5
 
-dsh plugin --profile web add @anonyjcy/dsh-j-space@1.2.6
+dsh plugin --profile web add @anonyjcy/dsh-j-space@1.2.7
 ```
 
 已有 DSH 部署时，请在启动该部署的安装环境中升级，并先备份自定义配置。使用自定义 profile 的话，把 `web` 换成实际名称。
@@ -44,17 +44,19 @@ DSH 通过 [bundle 配置](<cordis.patch.yml>) 注册预设，技能直接读取
 
 ## 和官方智能体团队一起使用
 
-DSH 0.2.2-rc.4 已内置智能体团队。在会话中开启团队开关，成员、消息和任务由 DSH 管理。只有用户明确要求时才创建团队成员，平时可以单智能体使用。
+J-Space 加载 DSH 标准预设的子智能体工具。`subagent` 和 `subagent_fork` 用于委派，`list_agents`、`send_message` 和 `wait_agent` 用于发现成员、沟通和等待。委派遵循用户要求、宿主规则和运行时限制。官方 Web 配置默认关闭 `interrupt_agent`。
+
+在根会话开启 **Use Agent Teams** 后，整个子智能体树可使用共享任务板和团队指引。关闭团队开关时仍可使用常规子智能体工具。通过 `list_agents` 查到的地址发送消息或在任务板中指定负责人，任务更新使用最新的修订号。详见 [DSH rc.5 官方团队工具文档](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.2-rc.5/packages/team/tool-agent-team/README.md)。
 
 原版 [orchestration 模块](<preset/skills/j-space/modules/orchestration.md>) 仍然保留。它记录参与者的工作和验收依据，不是另一套团队管理器：成员各自读取源文件、二次考量和独立验收的要求没有删除。控制器里的 `agent add` / `retire` 也只是记账，不会创建或停止 DSH 成员。
 
-`workflow` 继续用于用户明确要求的批量编排，其中的子任务不算官方团队成员。具体对应关系见 [DSH 适配说明](<preset/skills/j-space/integration/dsh.md>)。
+`workflow` 继续用于用户明确要求的批量编排。团队成员通过标准子智能体工具创建。具体对应关系见 [DSH 适配说明](<preset/skills/j-space/integration/dsh.md>)。
 
 ## 从旧版升级
 
 在同一个 profile 重新运行上面的安装命令并重启 DSH Web。已使用 J-Space 预设的会话可以直接重试。
 
-如果保存过自定义预设，请备份后从 persona 后缀中删除 `Your working directory is {{cwd}}.`，保留其余内容。DSH 会通过运行时上下文提供当前目录。若 profile 仍配置旧的 `@deepseek-ai/dsh-experimental-agent-team-profile`，升级到 0.2.2-rc.4 后可移除该条目。
+如果自定义配置覆盖了 J-Space 的 `config.plugins`，请把新版预设的 `delegation` 中三项子智能体工具合并到现有配置中。更早的自定义预设若仍包含 `Your working directory is {{cwd}}.`，请从 persona 后缀中删除这一行，当前目录由 DSH 提供。DSH 0.2.2-rc.5 内置团队组件，可移除旧的 `@deepseek-ai/dsh-experimental-agent-team-profile` 条目。
 
 已有的 `.jspace/control.json` 和任务记录不用删除。
 
@@ -98,11 +100,11 @@ pnpm run test:upstream
 另行安装隔离的 DSH 宿主后，可以检查官方配置和真实安装流程：
 
 ```bash
-pnpm run test:host /path/to/isolated-host/node_modules 0.2.2-rc.4
-pnpm run test:install /path/to/isolated-host/node_modules /absolute/plugin.tgz 0.2.2-rc.4
+pnpm run test:host /path/to/isolated-host/node_modules 0.2.2-rc.5
+pnpm run test:install /path/to/isolated-host/node_modules /absolute/plugin.tgz 0.2.2-rc.5
 ```
 
-安装测试使用临时 profile，验证了原生安装、预设和技能加载、提示词渲染，以及 DSH 内置团队组件。
+安装测试在临时 profile 中创建会话，验证原生安装、预设和技能加载、提示词渲染，以及团队开关前后会话中的真实工具列表。
 
 ## 相关评测
 

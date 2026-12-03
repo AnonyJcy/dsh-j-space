@@ -8,19 +8,19 @@
 
 Use [J-Space Cognition Suite](https://github.com/Tiger3807861189/J-Space-Cognition-Suite) in DeepSeek Harness. Install the package, then choose **J-Space Cognition Suite** when creating a session.
 
-J-Space provides workflows for breaking down problems, exploring repositories, keeping task notes, and checking results. This package brings those workflows to DSH without replacing the original modules, controller, or workspace ledger. Models, tools, and permissions come from DSH; collaboration uses its official Agent Teams plugin.
+J-Space provides workflows for breaking down problems, exploring repositories, keeping task notes, and checking results. This package brings the original modules, controller, and workspace ledger to DSH. DSH provides models, tools, permissions, and built-in Agent Teams.
 
 The upstream project maintains J-Space itself. This repository maintains the DSH integration.
 
 ## Install
 
-Version 1.2.6 was verified on **DSH 0.2.2-rc.4 / Cordis 4.1.0**. Use **Node.js 24.9 or later**. The commands pin the DSH version. The `next` tag currently points to `0.2.2-rc.4`, while `latest` points to `0.2.2-rc.1`.
+Version 1.2.7 was verified on **DSH 0.2.2-rc.5 / Cordis 4.1.0**. Use **Node.js 24.9 or later**. The commands pin the verified versions.
 
 ```bash
 # Skip this if you already run the matching DSH version
-npm install -g @deepseek-ai/dsh@0.2.2-rc.4
+npm install -g @deepseek-ai/dsh@0.2.2-rc.5
 
-dsh plugin --profile web add @anonyjcy/dsh-j-space@1.2.6
+dsh plugin --profile web add @anonyjcy/dsh-j-space@1.2.7
 ```
 
 For an existing deployment, upgrade the installation that actually starts your DSH process and back up custom settings first. Replace `web` with your profile name if needed.
@@ -44,17 +44,19 @@ DSH registers the preset through the [bundle configuration](<cordis.patch.yml>) 
 
 ## Using Agent Teams
 
-DSH 0.2.2-rc.4 includes Agent Teams. Enable the Team switch in the session to use the built-in members, messages, and task board. Create teammates only when the user explicitly requests them. Single-agent sessions work with the same J-Space preset.
+J-Space loads the standard DSH subagent tools. Use `subagent` and `subagent_fork` for delegation, and `list_agents`, `send_message`, and `wait_agent` for discovery, communication, and waiting. Follow the current user request, host instructions, and runtime limits when delegating. Standard Web presets disable `interrupt_agent` by default.
+
+Turn on **Use Agent Teams** in the root session to enable the shared task board and Team guidance throughout the subagent tree. The standard subagent tools are available with Team mode off. Use addresses from `list_agents` when sending messages or assigning task owners, and use the current revision when updating a task. See the [DSH rc.5 Team tool reference](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.2-rc.5/packages/team/tool-agent-team/README.md).
 
 The original [orchestration module](<preset/skills/j-space/modules/orchestration.md>) stays in place. It records work and review evidence, rather than managing a second team. Participants still need their own source reads, second consideration, and independent acceptance. The controller's `agent add` / `retire` commands record evidence roles; they do not create or stop DSH members.
 
-`workflow` remains available for explicitly requested batch orchestration. Its children are not official Team members. See the [DSH integration notes](<preset/skills/j-space/integration/dsh.md>) for the details.
+Use `workflow` for explicitly requested batch orchestration. Use the standard subagent tools to create teammates. See the [DSH integration notes](<preset/skills/j-space/integration/dsh.md>).
 
 ## Updating from older releases
 
 Run the install command above in the same profile and restart DSH Web. Existing J-Space sessions can retry the affected turn.
 
-If you saved a custom preset, back it up and remove `Your working directory is {{cwd}}.` from its persona suffix. DSH supplies the current directory through runtime context. Remove the older `@deepseek-ai/dsh-experimental-agent-team-profile` entry if it is still listed in your 0.2.2-rc.4 profile.
+If your custom configuration overrides J-Space `config.plugins`, merge the three subagent tool rows from the new `delegation` group. In older custom presets, remove `Your working directory is {{cwd}}.` from the persona suffix if present. DSH supplies the current directory through runtime context. DSH 0.2.2-rc.5 includes Agent Teams, so you can remove the older `@deepseek-ai/dsh-experimental-agent-team-profile` entry.
 
 Keep existing `.jspace/control.json` files and task records.
 
@@ -98,11 +100,11 @@ pnpm run test:upstream
 With a separately installed, isolated DSH host, you can also check the official configuration and native installation:
 
 ```bash
-pnpm run test:host /path/to/isolated-host/node_modules 0.2.2-rc.4
-pnpm run test:install /path/to/isolated-host/node_modules /absolute/plugin.tgz 0.2.2-rc.4
+pnpm run test:host /path/to/isolated-host/node_modules 0.2.2-rc.5
+pnpm run test:install /path/to/isolated-host/node_modules /absolute/plugin.tgz 0.2.2-rc.5
 ```
 
-The smoke test uses a temporary profile and checks native installation, preset and skill loading, persona rendering, and built-in Agent Team components.
+The smoke test creates a session in a temporary profile and checks native installation, preset and skill loading, persona rendering, and the session's tool catalog as Team mode is toggled.
 
 ## Evaluation reports
 

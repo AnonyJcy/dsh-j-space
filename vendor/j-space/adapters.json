@@ -3,11 +3,11 @@
   "upstreamCommit": "b2023124a1fa08278e3ee82aefa8ed9faeade995",
   "files": {
     "SKILL.md": {
-      "sha256": "b4d275afb45b35b92d88f76b228268b26a530bee87a73b464d320600779b8c4e",
+      "sha256": "f23155d6f2ec9831971001bb79fcac0442268770ad940c6da0671ecf7084b589",
       "notice": "DSH-owned bounded host-authority insertion after title; all original bytes retained verbatim outside this removable block."
     },
     "integration/dsh.md": {
-      "sha256": "a975dbe27cdcdec7157f55016d1b58fc1bb061d0803251f2a101f71cd0f6994b",
+      "sha256": "fc608104b4ae9d78cfdecea5e1755b29b2b6222a2e170479e109dc47a42b42d5",
       "notice": "DSH-owned additive host-authority mapping; no original cognitive file replaced."
     }
   }

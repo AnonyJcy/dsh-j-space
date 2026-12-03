@@ -104,7 +104,7 @@ class DshCognitionContractTests(unittest.TestCase):
         self.init('xhigh')
         self.report()
         self.assertIn('--solo-reason', self.cli('check', '--stage', 'ship', ok=False))
-        self.cli('note', '--solo-reason', 'Official DSH Team creation was not user-requested; sequential method checks only, no independent agent review.')
+        self.cli('note', '--solo-reason', 'The task is constrained to a single agent. Checked the evidence using sequential methods.')
         self.cli('check', '--stage', 'ship')
         self.assertEqual(list(self.state()['agents']), ['root'])
 
@@ -229,7 +229,7 @@ class DshCognitionContractTests(unittest.TestCase):
         self.assertFalse(any('team' in key.lower() for key in state))
         self.assertEqual(list(self.root.iterdir()), [self.root / '.jspace'])
         overlay = (SKILL / 'integration/dsh.md').read_text(encoding='utf-8')
-        for required in ('Complexity never authorizes spawning', 'not Team members', 'not a Team roster', 'Only the Team Lead', '--solo-reason'):
+        for required in ('subagent_fork', 'wait_agent', 'team_task_update', 'continuable descendants', '--solo-reason'):
             self.assertIn(required, overlay)
 
 

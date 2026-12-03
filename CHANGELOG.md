@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.7 — 2026-12-03
+
+- Restore standard DSH subagent creation and control in both preset entry points. The built-in Team switch controls the shared task board and guidance.
+- Align the integration guidance with the subagent tree, address discovery, inbox waits, and revisioned Team task updates in DSH 0.2.2-rc.5.
+- Verify the scoped runtime tool catalog with Team mode off, on, and off again on DSH 0.2.2-rc.5 / Cordis 4.1.0.
+
 ## 1.2.6 — 2026-11-18
 
 - Verify DSH `0.2.2-rc.4` with Cordis `4.1.0`. Document the pinned install and built-in Agent Team switch in both readmes.

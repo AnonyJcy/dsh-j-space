@@ -4,7 +4,7 @@
 // All mutable state is retained in the printed NEW /tmp directory for inspection.
 import assert from 'node:assert/strict'
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { dirname, isAbsolute, join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -62,6 +62,10 @@ const yaml = hostRequire('js-yaml')
 const { entryListSchema } = await importHost('@deepseek-ai/cordis-plugin-include')
 const parse = source => yaml.load(source, { schema: entryListSchema })
 const flatten = entries => entries.flatMap(entry => [entry, ...(entry.group ? flatten(entry.config ?? []) : [])])
+const delegationRows = ['tool-subagent-control', 'tool-subagent', 'tool-subagent-fork']
+const hostTeamRows = ['agent-team', 'tool-agent-team', 'ui-agent-team']
+const delegationTools = ['subagent', 'subagent_fork', 'list_subagent_models', 'list_agents', 'send_message', 'wait_agent']
+const teamTools = ['team_task_create', 'team_task_get', 'team_task_list', 'team_task_update']
 function checkDump() {
   const rows = parse(cli(['--profile', 'web', '--dump-config'], 'dump-config'))
   const all = flatten(rows)
@@ -70,13 +74,13 @@ function checkDump() {
   assert.equal(preset.config.id, 'j-space')
   const local = flatten(preset.config.plugins)
   assert.equal(new Set(local.map(row => row.id)).size, local.length, 'No duplicate preset rows')
-  assert(local.every(row => !/subagent|ralph|agent-team/.test(row.name)), 'Delegation/Team is exclusively host owned')
-  for (const id of ['agent-team', 'tool-agent-team', 'ui-agent-team']) {
+  assert(local.every(row => !/ralph|agent-team/.test(row.name)), 'Only the host mounts Team services and task tools')
+  for (const id of hostTeamRows) {
     assert.equal(all.filter(row => row.id === id && !row.disabled).length, 1, `${id} built-in host state`)
   }
   // Core tools are present only once within this agent's standing composition;
   // other shipped presets are intentionally separate capabilities, not duplicates.
-  for (const id of ['tool-bash', 'tool-fs', 'tool-fs-search', 'tool-jobs', 'tool-skill', 'tool-workflow']) {
+  for (const id of ['tool-bash', 'tool-fs', 'tool-fs-search', 'tool-jobs', 'tool-skill', 'tool-workflow', ...delegationRows]) {
     assert.equal(local.filter(row => row.id === id).length, 1, id)
     assert.equal(all.filter(row => row.id === id && !row.disabled).length, 0, `${id} must not also be host mounted`)
   }
@@ -104,7 +108,7 @@ async function runtime() {
     assert.equal(ctx.get('webStartup'), undefined, 'Smoke cannot invoke a real Web startup')
     assert(ctx.get('agentTeams'), 'Built-in Team service mounted in the host')
     const hostRows = [...ctx.loader.entries()]
-    for (const id of ['agent-team', 'tool-agent-team', 'ui-agent-team']) {
+    for (const id of hostTeamRows) {
       const matching = hostRows.filter(row => row.options.id === id)
       assert.equal(matching.length, 1, `${id} mounted only by built-in host composition`)
       assert.equal(matching[0].fiber?.state, 2, `${id} is active in real Loader`)
@@ -116,13 +120,16 @@ async function runtime() {
     for (const row of composition.rows) if (row.enabled === true) assert.equal(row.fiberState, 2, `${row.entryId} activated`)
     const inspection = ctx.agentPresets.inspectCompositions().find(row => row.id === 'j-space')
     assert.deepEqual(inspection.leakedServices, [], 'Preset leaks no services outside its isolation realm')
-    const scope = await ctx.agentPresets.acquireScope('j-space')
+    const modelSelection = { provider: 'fixture', model: 'jspace-smoke-model' }
+    const handle = await ctx.agents.create({
+      sessionId: randomUUID(),
+      meta: { cwd: workspace, agentPreset: 'j-space' },
+      agentOptions: modelSelection,
+      setup: async agentCtx => { await ctx.agentPresets.mount(agentCtx, 'j-space') },
+    })
+    const { agent } = handle
     try {
-      const options = { cwd: workspace, scope: scope.key }
-      const toolNames = ctx.tools.schemas(scope.key).map(tool => tool.name)
-      assert.equal(new Set(toolNames).size, toolNames.length, 'Real scoped tool catalog has no duplicate names')
-      for (const name of ['bash', 'read', 'glob', 'grep', 'skill', 'workflow']) assert.equal(toolNames.filter(tool => tool === name).length, 1, `Scoped core tool ${name} appears once`)
-      for (const name of ['subagent', 'subagent_fork', 'list_agents', 'send_message']) assert(!toolNames.includes(name), `Direct delegation tool ${name} must not leak into J-Space`)
+      const options = { cwd: workspace, scope: agent }
       const skills = await ctx.skills.list(options)
       const jspace = skills.filter(skill => skill.name === 'j-space')
       assert.equal(jspace.length, 1, 'Packaged J-Space is discovered once through real scoped host skills')
@@ -131,15 +138,32 @@ async function runtime() {
       assert(definition?.content.includes('control.py'), 'Real host loads the complete controller skill')
       assert(!((await ctx.skills.list({ cwd: workspace })).some(skill => skill.name === 'j-space')), 'J-Space skill stays preset-scoped, not global')
       const { renderPrompt } = await importHost('@deepseek-ai/dsh-system-prompt')
-      const assembly = await ctx.systemPrompt.assemble({
-        scope: scope.key,
-        modelSelection: { provider: 'fixture', model: 'jspace-smoke-model' },
-      })
-      const rendered = renderPrompt(assembly)
-      assert.match(rendered, /jspace-smoke-model.*J-Space Cognition Suite/)
+      async function checkStep(teamEnabled) {
+        assert.equal(ctx.agentTeams.isEnabled(agent), teamEnabled)
+        const toolSet = await ctx.tools.resolve({ agent, modelSelection, signal: new AbortController().signal })
+        try {
+          const assembly = await ctx.systemPrompt.assemble({ agent, scope: agent, modelSelection, toolSet })
+          assert.match(renderPrompt(assembly), /jspace-smoke-model.*J-Space Cognition Suite/)
+          const names = assembly.tools.map(tool => tool.name)
+          assert.equal(new Set(names).size, names.length, 'Model tool catalog has no duplicate names')
+          for (const name of ['bash', 'read', 'glob', 'grep', 'skill', 'workflow', ...delegationTools]) {
+            assert.equal(names.filter(tool => tool === name).length, 1, `Tool ${name} appears once with Team ${teamEnabled ? 'on' : 'off'}`)
+          }
+          for (const name of teamTools) assert.equal(names.includes(name), teamEnabled, `Team mode gates ${name}`)
+          for (const name of ['spawn_teammate', 'interrupt_agent']) assert(!names.includes(name), `${name} is absent in the official Web defaults`)
+          assert.equal(assembly.sections.filter(section => section.name === 'team:policy' && section.text.trim()).length, Number(teamEnabled))
+        } finally {
+          toolSet.dispose()
+        }
+      }
+      await checkStep(false)
+      await ctx.agentTeams.setEnabled(agent, true)
+      await checkStep(true)
+      await ctx.agentTeams.setEnabled(agent, false)
+      await checkStep(false)
       console.log(JSON.stringify({ phase: 'runtime', preset: registered.id, activatedRows: composition.rows.filter(row => row.enabled === true).length, skill: jspace[0].path, skillBytes: Buffer.byteLength(definition.content) }))
     } finally {
-      await scope[Symbol.asyncDispose]()
+      await handle.dispose()
     }
   } finally {
     await ctx.fiber.dispose()
@@ -147,4 +171,4 @@ async function runtime() {
 }
 await runtime()
 assert(!existsSync(join(env.DSH_HOME, '.agent-presets')), 'Native bundle integration must not depend on legacy preset auto-deployment')
-console.log(JSON.stringify({ ok: true, root, baseline: hostManifest.version, tarball, sha256: createHash('sha256').update(readFileSync(tarball)).digest('hex'), coverage: ['native plugin add of npm tarball', 'persisted dependency and bundle discovery', 'native config dump', 'real Loader preset activation', 'preset-scoped filesystem skill discovery and body loading', 'built-in Team host composition', 'real scoped persona rendering', 'no preset duplicate core tools or direct delegation', 'headless boot with no network listener'], limits: ['no provider credentials', 'no model execution or model E2E', 'no browser interaction', 'no current GUI/profile mutation'] }, null, 2))
+console.log(JSON.stringify({ ok: true, root, baseline: hostManifest.version, tarball, sha256: createHash('sha256').update(readFileSync(tarball)).digest('hex'), coverage: ['native plugin add of npm tarball', 'persisted dependency and bundle discovery', 'native config dump', 'real Loader preset activation', 'preset-scoped filesystem skill discovery and body loading', 'real scoped persona rendering', 'standard delegation and Team task catalog with Team off/on/off', 'headless boot with no network listener'], limits: ['no provider credentials', 'no model execution or model E2E', 'no browser interaction', 'no current GUI/profile mutation'] }, null, 2))

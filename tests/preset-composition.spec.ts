@@ -49,8 +49,8 @@ function skillDirectory(entries: Entry[], baseUrl: URL) {
 }
 
 describe('DSH 0.2.2 J-Space preset composition', () => {
-  it('declares version 1.2.6 and exactly one native preset with packaged skills', () => {
-    expect(manifest.version).toBe('1.2.6')
+  it('declares version 1.2.7 and exactly one native preset with packaged skills', () => {
+    expect(manifest.version).toBe('1.2.7')
     expect(bundle).toHaveLength(1)
     expect(bundle[0].insert).toHaveLength(1)
     expect(declaration.id).toBe('preset-j-space')
@@ -85,20 +85,27 @@ describe('DSH 0.2.2 J-Space preset composition', () => {
     expect(new Set(ids).size).toBe(ids.length)
   })
 
-  it('has no preset-local direct subagents, Team runtime, or stale provider rows', () => {
+  it('leaves Team services and model-selection settings to the host', () => {
     for (const entry of flatten(plugins)) {
-      expect(entry.id).not.toMatch(/subagent|ralph|agent-team/)
-      expect(entry.name).not.toMatch(/subagent|ralph|agent-team/)
+      expect(entry.id).not.toMatch(/ralph|agent-team|tool-subagent-list-agents|subagent-model-selection-settings/)
+      expect(entry.name).not.toMatch(/ralph|agent-team|dsh-tool-subagent\/model-selection-settings/)
       expect(entry.config ?? {}).not.toHaveProperty('backgroundMode')
       expect(entry.config ?? {}).not.toHaveProperty('modelSelectionSettings')
     }
   })
 
-  it('retains only official batch workflows in an isolated engine realm', () => {
+  it('uses standard DSH subagent tools and an isolated workflow engine', () => {
     const workflow = row('delegation')
     expect(workflow.group).toBe(true)
     expect(workflow.isolate).toEqual({ workflowEngine: true })
-    expect(workflow.config.map((entry: Entry) => entry.id)).toEqual(['workflow-ptc', 'tool-workflow'])
+    expect(workflow.config.map((entry: Entry) => entry.id)).toEqual([
+      'tool-subagent-control', 'tool-subagent', 'tool-subagent-fork', 'workflow-ptc', 'tool-workflow',
+    ])
+    expect(row('tool-subagent-control')).toMatchObject({
+      name: '@deepseek-ai/dsh-tool-subagent-control', config: { interrupt: false },
+    })
+    expect(row('tool-subagent').config).toEqual({ provider: 'spawn', toolName: 'subagent', modelSelection: true, modelDiscovery: true })
+    expect(row('tool-subagent-fork').config).toEqual({ provider: 'fork', toolName: 'subagent_fork' })
     expect(row('workflow-ptc').config).toEqual({ provider: 'spawn' })
     expect(row('tool-workflow').name).toBe('@deepseek-ai/dsh-tool-workflow')
   })
