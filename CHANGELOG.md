@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0 — 2026-12-16
+
+- Align both presets with DeepSeek Harness 0.3.0-rc.2 and Cordis 4.2.1. Use the document and Cordis tools, host filesystem defaults and profile-aware plugin management.
+- Load dsh-doc and dsh-upgrade-plugin alongside J-Space. Clarify advisory Team write scopes.
+- Verify the packed plugin with the host YAML parser and Team off/on/off runtime checks.
+
 ## 1.2.7 — 2026-12-03
 
 - Restore standard DSH subagent creation and control in both preset entry points. The built-in Team switch controls the shared task board and guidance.

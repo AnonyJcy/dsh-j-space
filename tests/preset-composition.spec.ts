@@ -48,9 +48,9 @@ function skillDirectory(entries: Entry[], baseUrl: URL) {
   return resolve(Function('process', 'baseUrl', `return ${expression}`)(process, baseUrl))
 }
 
-describe('DSH 0.2.2 J-Space preset composition', () => {
-  it('declares version 1.2.7 and exactly one native preset with packaged skills', () => {
-    expect(manifest.version).toBe('1.2.7')
+describe('DSH 0.3.0 J-Space preset composition', () => {
+  it('declares version 1.3.0 and exactly one native preset with packaged skills', () => {
+    expect(manifest.version).toBe('1.3.0')
     expect(bundle).toHaveLength(1)
     expect(bundle[0].insert).toHaveLength(1)
     expect(declaration.id).toBe('preset-j-space')
@@ -114,13 +114,14 @@ describe('DSH 0.2.2 J-Space preset composition', () => {
     expect(row('time-context').name).toBe('@deepseek-ai/dsh-time-context')
     expect(row('tool-schedule').name).toBe('@deepseek-ai/dsh-tool-schedule')
     expect(row('tool-web').config).toEqual({ fetch: true, searchTimeoutMs: 60000 })
-    expect(row('tool-fs').config).toEqual({ applyPatch: false })
-    expect(row('tool-office').name).toBe('@deepseek-ai/dsh-tool-office')
+    expect(row('tool-fs').config).toBeUndefined()
+    expect(row('tool-document').name).toBe('@deepseek-ai/dsh-tool-document')
+    expect(row('tool-cordis').name).toBe('@deepseek-ai/dsh-tool-cordis')
     expect(row('tool-fs-search').config).toEqual({ sampleOverCapGlobResults: false })
     expect(row('tool-todo').config).toEqual({ allowParallelInProgress: true })
     expect(row('command-goal').name).toBe('@deepseek-ai/dsh-command-goal')
     expect(row('present').name).toBe('@deepseek-ai/dsh-tool-present')
-    expect(row('tool-plugin-manager').disabled).toBe(true)
+    expect(row('tool-plugin-manager').disabled).toEqual({ __jsExpr: "!ctx.get('profileContext')" })
     expect(row('tool-plugin-market').name).toBe('@deepseek-ai/dsh-plugin-market/tools')
     expect(row('tool-plugin-market').disabled).toBe(true)
     expect(row('planning').isolate).toEqual({ planMode: true })

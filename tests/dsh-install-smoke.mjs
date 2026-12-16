@@ -58,9 +58,7 @@ const packageName = '@anonyjcy/dsh-j-space'
 assert(manifest().dependencies[packageName], 'Native add persisted the tarball dependency')
 assert.equal(manifest().dsh.profile.bundles.filter(name => name === packageName).length, 1, 'Native add registered exactly one plugin bundle')
 const importHost = name => import(pathToFileURL(hostRequire.resolve(name)))
-const yaml = hostRequire('js-yaml')
-const { entryListSchema } = await importHost('@deepseek-ai/cordis-plugin-include')
-const parse = source => yaml.load(source, { schema: entryListSchema })
+const { parseEntryYaml: parse } = await importHost('@deepseek-ai/cordis-plugin-include')
 const flatten = entries => entries.flatMap(entry => [entry, ...(entry.group ? flatten(entry.config ?? []) : [])])
 const delegationRows = ['tool-subagent-control', 'tool-subagent', 'tool-subagent-fork']
 const hostTeamRows = ['agent-team', 'tool-agent-team', 'ui-agent-team']
@@ -80,7 +78,7 @@ function checkDump() {
   }
   // Core tools are present only once within this agent's standing composition;
   // other shipped presets are intentionally separate capabilities, not duplicates.
-  for (const id of ['tool-bash', 'tool-fs', 'tool-fs-search', 'tool-jobs', 'tool-skill', 'tool-workflow', ...delegationRows]) {
+  for (const id of ['tool-bash', 'tool-fs', 'tool-fs-search', 'tool-jobs', 'tool-skill', 'tool-workflow', 'tool-document', 'tool-cordis', ...delegationRows]) {
     assert.equal(local.filter(row => row.id === id).length, 1, id)
     assert.equal(all.filter(row => row.id === id && !row.disabled).length, 0, `${id} must not also be host mounted`)
   }
@@ -98,7 +96,8 @@ async function runtime() {
   // preset registry and every enabled J-Space composition row still activate.
   // Their intentionally unavailable browser consumers may remain pending.
   const overlay = ['hmr', 'web-startup', 'webserver', 'web-runtime', 'connection', 'desktop-product-telemetry', 'product-analytics'].map(id => ({ id, disabled: true }))
-  const profileContext = { name: 'web', dir: profile.dir, patchPath: profile.patchPath, installAnchor, startedBundles: profile.layers.map(layer => layer.packageName), cwd: workspace, home: env.DSH_HOME, overlays: overlay, telemetryDisabledEnv: '1' }
+  writeFileSync(join(root, 'overlay.yml'), JSON.stringify(overlay))
+  const profileContext = { name: 'web', dir: profile.dir, patchPath: profile.patchPath, installAnchor, startedBundles: profile.layers.map(layer => layer.packageName), cwd: workspace, home: env.DSH_HOME, overlayPaths: [join(root, 'overlay.yml')], telemetryDisabledEnv: '1' }
   const ctx = await bootApi.boot('jspace-smoke', join(profile.dir, 'cordis.yml'), bootApi.readProfilePatches('jspace-smoke', profileContext, profile), async ctx => {
     ctx.provide('profileContext', profileContext)
     await ctx.plugin(bootApi.PluginPackages, { resolution })
@@ -131,6 +130,9 @@ async function runtime() {
     try {
       const options = { cwd: workspace, scope: agent }
       const skills = await ctx.skills.list(options)
+      for (const name of ['dsh-doc', 'dsh-upgrade-plugin']) {
+        assert.equal(skills.filter(skill => skill.name === name).length, 1, name)
+      }
       const jspace = skills.filter(skill => skill.name === 'j-space')
       assert.equal(jspace.length, 1, 'Packaged J-Space is discovered once through real scoped host skills')
       assert(jspace[0].path.includes('@anonyjcy') && jspace[0].path.endsWith('/preset/skills/j-space/SKILL.md'), 'Skill resolves inside the natively installed tarball')
@@ -140,21 +142,22 @@ async function runtime() {
       const { renderPrompt } = await importHost('@deepseek-ai/dsh-system-prompt')
       async function checkStep(teamEnabled) {
         assert.equal(ctx.agentTeams.isEnabled(agent), teamEnabled)
-        const toolSet = await ctx.tools.resolve({ agent, modelSelection, signal: new AbortController().signal })
-        try {
-          const assembly = await ctx.systemPrompt.assemble({ agent, scope: agent, modelSelection, toolSet })
-          assert.match(renderPrompt(assembly), /jspace-smoke-model.*J-Space Cognition Suite/)
-          const names = assembly.tools.map(tool => tool.name)
-          assert.equal(new Set(names).size, names.length, 'Model tool catalog has no duplicate names')
-          for (const name of ['bash', 'read', 'glob', 'grep', 'skill', 'workflow', ...delegationTools]) {
-            assert.equal(names.filter(tool => tool === name).length, 1, `Tool ${name} appears once with Team ${teamEnabled ? 'on' : 'off'}`)
-          }
-          for (const name of teamTools) assert.equal(names.includes(name), teamEnabled, `Team mode gates ${name}`)
-          for (const name of ['spawn_teammate', 'interrupt_agent']) assert(!names.includes(name), `${name} is absent in the official Web defaults`)
-          assert.equal(assembly.sections.filter(section => section.name === 'team:policy' && section.text.trim()).length, Number(teamEnabled))
-        } finally {
-          toolSet.dispose()
+        const { ToolStep } = await importHost('@deepseek-ai/dsh-tools/pipeline')
+        const toolStep = ToolStep.capture(ctx.tools, agent)
+        const assembly = await ctx.systemPrompt.assemble({ agent, scope: agent, modelSelection, toolStep })
+        assert.match(renderPrompt(assembly), /jspace-smoke-model.*J-Space Cognition Suite/)
+        const names = assembly.tools.map(tool => tool.name)
+        // The document plugin activates with the preset but waits for the office skill.
+        for (const name of ['document_render', 'document_convert', 'document_recalculate']) {
+          assert(!names.includes(name), name + ' must stay hidden before office skill activation')
         }
+        assert.equal(new Set(names).size, names.length, 'Model tool catalog has no duplicate names')
+        for (const name of ['bash', 'read', 'glob', 'grep', 'skill', 'workflow', 'cordis_inspect', 'plugin_manager', 'apply_patch', ...delegationTools]) {
+          assert.equal(names.filter(tool => tool === name).length, 1, `Tool ${name} appears once with Team ${teamEnabled ? 'on' : 'off'}`)
+        }
+        for (const name of teamTools) assert.equal(names.includes(name), teamEnabled, `Team mode gates ${name}`)
+        for (const name of ['spawn_teammate', 'interrupt_agent']) assert(!names.includes(name), `${name} is absent in the official Web defaults`)
+        assert.equal(assembly.sections.filter(section => section.name === 'team:policy' && section.text.trim()).length, Number(teamEnabled))
       }
       await checkStep(false)
       await ctx.agentTeams.setEnabled(agent, true)

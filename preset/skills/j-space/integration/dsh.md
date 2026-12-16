@@ -23,7 +23,7 @@ continuation, cancellation, compaction, goals, todos, and jobs. The cognition re
 verified claims and their dependencies, not a competing execution task board. Host tools
 cannot replace missing cognitive evidence; controller receipts cannot replace host authority.
 
-## Delegation and Team mode in DSH 0.2.2-rc.5
+## Delegation and Team mode in DSH 0.3.0-rc.2
 
 Assess bounded independent work at `high` and use the stronger collaboration protocol
 at `xhigh` within the current user request, host instructions, and delegation limits.
@@ -37,7 +37,9 @@ actual tool catalog and its available controls. Standard Web presets disable
 Use these addresses for `send_message` and shared task owners. A send receipt records
 inbox acceptance. `wait_agent` waits for the caller's inbox. Verify completion from the
 task result and its evidence. Coordinate disjoint writes and check the integration seams
-in the shared checkout.
+in the shared checkout. Record expected writes in advisory write_scopes using workspace-relative
+paths without parent traversal. Omit scopes for read-only work at creation. On edit, omission
+preserves scopes and an empty array clears them. These scopes do not lock files.
 
 The root's Team switch enables the four shared task tools and Team guidance for the whole
 tree. Fresh Web sessions start with Team mode off by default, with standard subagent tools

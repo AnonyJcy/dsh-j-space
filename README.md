@@ -27,16 +27,16 @@
 
 ## 3 步上手
 
-**环境要求**：DSH `0.2.2-rc.5`（Cordis `4.1.0`）、Node.js `24.9+`；如需运行高强度任务的持久化控制器或校验脚本，需 Python `3.10+`。
+**环境要求**：DSH `0.3.0-rc.2`（Cordis `4.2.1`）、Node.js `^24.22.3 || >=26.13.1`；如需运行高强度任务的持久化控制器或校验脚本，需 Python `3.10+`。
 
 **1. 安装插件到 DSH**
 
 ```bash
 # 如已安装对应版本 DSH 可跳过第一行
-npm install -g @deepseek-ai/dsh@0.2.2-rc.5
+npm install -g @deepseek-ai/dsh@0.3.0-rc.2
 
 # 若使用自定义 profile，把 web 替换为你的 profile 名
-dsh plugin --profile web add @anonyjcy/dsh-j-space@1.2.7
+dsh plugin --profile web add @anonyjcy/dsh-j-space@1.3.0
 ```
 
 **2. 重启 DSH Web**
@@ -67,6 +67,7 @@ dsh plugin --profile web add "$PWD"
 ## 与 DSH 原生能力的关系
 
 - **模型、工具与权限**：全部沿用你 DSH 里的现有配置，本插件不做接管。
+- **标准工具与技能**：预设保留了 `dsh-doc` 和 `dsh-upgrade-plugin`，支持 `apply_patch` 和 `cordis_inspect`。加载 `office` 技能后，DSH 会开放文档渲染、转换和重算工具。
 - **官方「智能体团队」**：预设自带 DSH 标准子智能体工具（`subagent`、`subagent_fork`、`list_agents`、`send_message`、`wait_agent`；Web 默认关闭 `interrupt_agent`）。在根会话打开 **Use Agent Teams** 后即可直接使用共享任务板与团队指引；关闭开关也能正常使用常规子智能体。
 - **上游原版保真**：本仓库只维护 DSH 适配层，锁定上游 SV1 提交 [b2023124](https://github.com/Tiger3807861189/J-Space-Cognition-Suite/tree/b2023124a1fa08278e3ee82aefa8ed9faeade995)。26 个上游技能文件中 25 个逐字节未改，仅在入口 [SKILL.md](<preset/skills/j-space/SKILL.md>) 添加了可移除的 DSH 适配区块。
 - **客观边界**：
@@ -81,7 +82,7 @@ dsh plugin --profile web add "$PWD"
 <details>
 <summary>智能体团队协作细节</summary>
 
-- 开启团队模式后，通过 `list_agents` 获取的地址发送消息或分配负责人，更新共享任务时请携带最新修订号。参考 [DSH rc.5 官方团队工具文档](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.2-rc.5/packages/team/tool-agent-team/README.md)。
+- 开启团队模式后，通过 `list_agents` 获取的地址发送消息或分配负责人，更新共享任务时请携带最新修订号。参考 [DSH rc.2 官方团队工具文档](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.2/packages/team/tool-agent-team/README.md)。
 - 原版 [orchestration 模块](<preset/skills/j-space/modules/orchestration.md>) 负责记录成员工作与独立验收证据，而非另建团队系统；控制器里的 `agent add` / `retire` 仅用于记账，不会创建或停止 DSH 成员。
 - `workflow` 仅在用户明确要求批量编排时使用；创建队友一律使用标准子智能体工具。完整对照见 [DSH 适配说明](<preset/skills/j-space/integration/dsh.md>)。
 
@@ -95,7 +96,7 @@ dsh plugin --profile web add "$PWD"
 如存在自定义配置，请核对以下变更：
 1. 若覆盖了 `config.plugins`，请合并新版预设 `delegation` 分组下的三项子智能体工具。
 2. 若旧版自定义 persona 后缀仍含 `Your working directory is {{cwd}}.`，请将其删除（当前目录改由 DSH 运行时注入）。
-3. DSH `0.2.2-rc.5` 已内置团队组件，可移除旧的 `@deepseek-ai/dsh-experimental-agent-team-profile`。
+3. DSH `0.3.0-rc.2` 已内置团队组件，可移除旧的 `@deepseek-ai/dsh-experimental-agent-team-profile`。
 
 [旧版 CLI](<bin/cli.js>) 和旧的独立 Cordis 部署插件仅用于管理 `$DSH_HOME/.agent-presets/j-space` 文件副本，不能用来判断新版 DSH 的预设注册状态，请以新建会话菜单为准。完整变更记录见 [CHANGELOG.md](<CHANGELOG.md>)。
 
@@ -133,8 +134,8 @@ pnpm run test:upstream
 配合隔离安装的 DSH 宿主环境，可执行官方配置兼容与真实安装冒烟测试：
 
 ```bash
-pnpm run test:host /path/to/isolated-host/node_modules 0.2.2-rc.5
-pnpm run test:install /path/to/isolated-host/node_modules /absolute/plugin.tgz 0.2.2-rc.5
+pnpm run test:host /path/to/isolated-host/node_modules 0.3.0-rc.2
+pnpm run test:install /path/to/isolated-host/node_modules /absolute/plugin.tgz 0.3.0-rc.2
 ```
 
 </details>

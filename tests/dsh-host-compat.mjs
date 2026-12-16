@@ -13,9 +13,8 @@ const hostRequire = createRequire(join(modules, '../package.json'))
 const host = name => join(modules, '@deepseek-ai', name)
 const text = path => readFileSync(path, 'utf8')
 const manifest = name => JSON.parse(text(join(host(name), 'package.json')))
-const { applyEntryPatches, entryListSchema } = await import(pathToFileURL(hostRequire.resolve('@deepseek-ai/cordis-plugin-include')))
-const yaml = hostRequire('js-yaml')
-const parse = path => yaml.load(text(path), { schema: entryListSchema })
+const { applyEntryPatches, parseEntryYaml } = await import(pathToFileURL(hostRequire.resolve('@deepseek-ai/cordis-plugin-include')))
+const parse = path => parseEntryYaml(text(path))
 const root = new URL('../', import.meta.url)
 const own = relative => new URL(relative, root)
 const jspacePatch = parse(own('cordis.patch.yml'))
@@ -31,10 +30,8 @@ const bundleSkillExpression = "process.getBuiltinModule('node:path').join(proces
 const flatten = entries => entries.flatMap(entry => [entry, ...(entry.group ? flatten(entry.config ?? []) : [])])
 const all = flatten(plugins)
 assert(all.every(entry => !/ralph|agent-team/.test(entry.name)), 'Only the host composes Team services')
-// Persona and packaged skill directory are J-Space's own; the preset-manager gate
-// is a host-version-specific profile expression. Those rows are owned locally, so
-// they are compared by presence and identity rather than against host defaults.
-const owned = ['persona', 'skill-filesystem', 'tool-plugin-manager']
+// The persona and additional skill directory belong to J-Space.
+const owned = ['persona', 'skill-filesystem']
 
 const officialPlugins = standardPatch[0].insert[0].config.plugins
 const officialDelegation = officialPlugins.find(entry => entry.id === 'delegation')
@@ -54,8 +51,7 @@ assert.deepEqual(
   Object.fromEntries(owned.map(id => [id, flatten(plugins).find(entry => entry.id === id)?.config])),
   {
     persona: { prefix: 'You are a coding agent powered by the {{model}} model, operating with the J-Space Cognition Suite SV1 architecture.' },
-    'skill-filesystem': { customSkillDirs: [{ __jsExpr: bundleSkillExpression }] },
-    'tool-plugin-manager': undefined,
+    'skill-filesystem': { customSkillDirs: [{ __jsExpr: bundleSkillExpression }, ...officialPlugins.find(row => row.id === 'skill-filesystem').config.customSkillDirs] },
   },
   'Locally owned rows keep their exact J-Space configuration',
 )
@@ -64,7 +60,7 @@ normalizedLegacy.find(entry => entry.id === 'skill-filesystem').config = plugins
 assert.deepEqual(normalizedLegacy, plugins)
 
 // Web composes Team services in the host and standard delegation tools in each preset.
-const composed = applyEntryPatches([], [...basePatch, ...webPatch, ...jspacePatch], warn)
+const { data: composed } = applyEntryPatches([], [...basePatch, ...webPatch, ...jspacePatch], warn)
 assert.deepEqual(composed.find(entry => entry.id === 'preset-j-space').config.plugins, plugins)
 const hostRows = flatten(composed)
 for (const id of ['agent-team', 'tool-agent-team', 'ui-agent-team']) {

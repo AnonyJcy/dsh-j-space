@@ -1,4 +1,4 @@
-# @anonyjcy/dsh-j-space — DSH 0.2.2 preset bundle patch (validated on 0.2.2-rc.5).
+# @anonyjcy/dsh-j-space — DSH 0.3.0 preset bundle patch (validated on 0.3.0-rc.2).
 #
 # A preset is a declaration row carried by a bundle patch. Since DSH 0.1.7 nothing
 # reads `$DSH_HOME/.agent-presets/`, so the previous shape of this file — a row
@@ -80,8 +80,6 @@
 
           - id: tool-fs
             name: '@deepseek-ai/dsh-tool-fs'
-            config:
-              applyPatch: false
 
           - id: tool-fs-search
             name: '@deepseek-ai/dsh-tool-fs-search'
@@ -106,6 +104,7 @@
             config:
               customSkillDirs:
                 - !!js "process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(new URL('package.json', baseUrl)).resolve('@anonyjcy/dsh-j-space/package.json')), 'preset/skills')"
+                - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@deepseek-ai/dsh-agent-preset/package.json')), 'skills')
 
           - id: tool-skill
             name: '@deepseek-ai/dsh-tool-skill'
@@ -208,25 +207,20 @@
             config:
               allowParallelInProgress: true
 
-          - id: present
-            name: '@deepseek-ai/dsh-tool-present'
-
-          - id: tool-office
-            name: '@deepseek-ai/dsh-tool-office'
-
-          - id: tool-plugin-manager
-            name: '@deepseek-ai/dsh-plugin-manager/tools'
-            disabled: true
-
-          # Kept from the DSH standard preset and disabled like the manager
-          # tool. It is not mounted outside the Web profile, and leaving the row out
-          # would silently drop a row the host standard still declares.
-          - id: tool-plugin-market
-            name: '@deepseek-ai/dsh-plugin-market/tools'
-            disabled: true
-
           - id: tool-web
             name: '@deepseek-ai/dsh-tool-web'
             config:
               fetch: true
               searchTimeoutMs: 60000
+          - id: tool-cordis
+            name: '@deepseek-ai/dsh-tool-cordis'
+          - id: present
+            name: '@deepseek-ai/dsh-tool-present'
+          - id: tool-document
+            name: '@deepseek-ai/dsh-tool-document'
+          - id: tool-plugin-manager
+            name: '@deepseek-ai/dsh-plugin-manager/tools'
+            disabled: !!js "!ctx.get('profileContext')"
+          - id: tool-plugin-market
+            name: '@deepseek-ai/dsh-plugin-market/tools'
+            disabled: true
