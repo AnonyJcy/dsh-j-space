@@ -49,8 +49,8 @@ function skillDirectory(entries: Entry[], baseUrl: URL) {
 }
 
 describe('DSH 0.3.0 J-Space preset composition', () => {
-  it('declares version 1.3.0 and exactly one native preset with packaged skills', () => {
-    expect(manifest.version).toBe('1.3.0')
+  it('declares version 1.3.1 and exactly one native preset with packaged skills', () => {
+    expect(manifest.version).toBe('1.3.1')
     expect(bundle).toHaveLength(1)
     expect(bundle[0].insert).toHaveLength(1)
     expect(declaration.id).toBe('preset-j-space')
