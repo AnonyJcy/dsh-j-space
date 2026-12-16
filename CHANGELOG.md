@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.1 — 2026-12-16
+
+- Add custom SVG plugin icon (`assets/icon.svg`) and export `./icon`.
+- Add bilingual plugin display metadata (`locale/en.json` and `locale/zh.json`) with localized title, description, and detail README links for DSH 0.3.0 Plugin Manager.
+
 ## 1.3.0 — 2026-12-16
 
 - Align both presets with DeepSeek Harness 0.3.0-rc.2 and Cordis 4.2.1. Use the document and Cordis tools, host filesystem defaults and profile-aware plugin management.
