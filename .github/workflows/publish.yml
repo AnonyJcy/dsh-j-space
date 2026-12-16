@@ -31,13 +31,20 @@ jobs:
       - name: Install dependencies
         run: pnpm install --no-frozen-lockfile
 
-      - name: Run checks and tests
-        run: |
-          pnpm run typecheck
-          pnpm test
-          npm run test:controller
-          npm run test:integrity
-          npm run test:lossless
+      - name: Typecheck
+        run: pnpm run typecheck
+
+      - name: Unit tests
+        run: pnpm test
+
+      - name: Controller contract tests
+        run: npm run test:controller
+
+      - name: Integrity tests
+        run: npm run test:integrity
+
+      - name: Lossless upstream tests
+        run: npm run test:lossless
 
       - name: Publish package to npm (OIDC Trusted Publishing)
         run: npm publish --provenance --access public
