@@ -17,19 +17,22 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          version: 10
-
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '24'
           registry-url: 'https://registry.npmjs.org'
 
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.23.0
+
       - name: Install dependencies
-        run: pnpm install --no-frozen-lockfile
+        run: pnpm install --frozen-lockfile
+
+      - name: Check generated presets and build runtime
+        run: npm run check:presets && npm run build
 
       - name: Typecheck
         run: pnpm run typecheck
@@ -46,5 +49,14 @@ jobs:
       - name: Lossless upstream tests
         run: npm run test:lossless
 
-      - name: Publish package to npm (OIDC Trusted Publishing)
-        run: npm publish --provenance --access public
+      - name: Verify both presets against the published DSH baseline
+        run: |
+          npm install --prefix "$RUNNER_TEMP/host" --ignore-scripts --no-audit --no-fund @deepseek-ai/dsh@0.3.0-rc.2
+          host="$RUNNER_TEMP/host/node_modules"
+          npm run test:host -- "$host" 0.3.0-rc.2
+          npm run test:native-host -- "$host"
+          npm pack --pack-destination "$RUNNER_TEMP"
+          npm run test:install -- "$host" "$RUNNER_TEMP"/anonyjcy-dsh-j-space-*.tgz 0.3.0-rc.2
+
+      - name: Publish tested package to npm (OIDC Trusted Publishing)
+        run: npm publish "$RUNNER_TEMP"/anonyjcy-dsh-j-space-*.tgz --provenance --access public

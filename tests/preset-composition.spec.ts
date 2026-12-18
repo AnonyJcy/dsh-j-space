@@ -28,6 +28,7 @@ const manifest = JSON.parse(readFileSync(new URL('package.json', root), 'utf8'))
 const bundle = parse(manifest.dsh.bundle.patch)
 const declaration: Entry = bundle[0].insert[0]
 const plugins: Entry[] = declaration.config.plugins
+const classic: Entry[] = bundle[0].insert[1].config.plugins
 const legacy: Entry[] = parse('preset/agent.cordis.yml')
 function flatten(entries: Entry[]): Entry[] {
   return entries.flatMap(row => [row, ...(row.group ? flatten(row.config) : [])])
@@ -44,31 +45,39 @@ const bundleSkillExpression = "process.getBuiltinModule('node:path').join(proces
 const legacySkillExpression = "process.getBuiltinModule('node:url').fileURLToPath(new URL('skills/', baseUrl))"
 function skillDirectory(entries: Entry[], baseUrl: URL) {
   const expression = entries.find(entry => entry.id === 'skill-filesystem')!.config.customSkillDirs[0].__jsExpr
-  expect([bundleSkillExpression, legacySkillExpression]).toContain(expression)
+  expect([bundleSkillExpression, bundleSkillExpression.replace('preset/skills', 'native/skills'), legacySkillExpression]).toContain(expression)
   return resolve(Function('process', 'baseUrl', `return ${expression}`)(process, baseUrl))
 }
 
 describe('DSH 0.3.0 J-Space preset composition', () => {
-  it('declares version 1.3.1 and exactly one native preset with packaged skills', () => {
-    expect(manifest.version).toBe('1.3.1')
+  it('declares Native and Classic once, using separate packaged skill roots', () => {
+    expect(manifest.version).toBe('2.0.0')
     expect(bundle).toHaveLength(1)
-    expect(bundle[0].insert).toHaveLength(1)
-    expect(declaration.id).toBe('preset-j-space')
-    expect(declaration.name).toBe('@deepseek-ai/dsh-agent-preset')
-    expect(declaration.config.id).toBe('j-space')
-    expect(skillDirectory(plugins, root)).toBe(resolve(fileURLToPath(new URL('preset/skills/', root))))
-    expect(skillDirectory(legacy, new URL('preset/', root))).toBe(skillDirectory(plugins, root))
+    expect(bundle[0].insert).toMatchObject([
+      { id: 'preset-j-space', name: '@deepseek-ai/dsh-agent-preset', config: { id: 'j-space', name: 'J-Space Native' } },
+      { id: 'preset-j-space-classic', name: '@deepseek-ai/dsh-agent-preset', config: { id: 'j-space-classic', name: 'J-Space Classic' } },
+    ])
+    expect(skillDirectory(plugins, root)).toBe(resolve(fileURLToPath(new URL('native/skills/', root))))
+    expect(skillDirectory(legacy, new URL('preset/', root))).toBe(skillDirectory(classic, root))
+    expect(plugins.filter(row => row.name === `${manifest.name}/runtime`)).toEqual([
+      { id: 'j-space-runtime', name: `${manifest.name}/runtime`, config: {} },
+    ])
+    expect(manifest.exports['./runtime']).toBe('./lib/runtime/index.js')
+    expect(manifest.files).toEqual(expect.arrayContaining(['native', 'lib', 'preset']))
+    expect(Object.keys(manifest.dependencies).some(name => name.startsWith('@deepseek-ai/dsh-'))).toBe(false)
+    expect(row('persona').config.prefix).toContain('J-Space Native')
   })
 
   it('resolves installed skills from a distinct native profile, including URL-special path characters', () => {
     const profile = mkdtempSync(join(tmpdir(), 'j-space profile # '))
     try {
       const installed = join(profile, 'node_modules', '@anonyjcy', 'dsh-j-space')
-      mkdirSync(join(installed, 'preset', 'skills'), { recursive: true })
+      for (const dir of ['native', 'preset']) mkdirSync(join(installed, dir, 'skills'), { recursive: true })
       writeFileSync(join(installed, 'package.json'), JSON.stringify({
         name: manifest.name, exports: { './package.json': './package.json' },
       }))
-      expect(skillDirectory(plugins, pathToFileURL(profile + sep))).toBe(join(installed, 'preset', 'skills'))
+      expect(skillDirectory(plugins, pathToFileURL(profile + sep))).toBe(join(installed, 'native', 'skills'))
+      expect(skillDirectory(classic, pathToFileURL(profile + sep))).toBe(join(installed, 'preset', 'skills'))
       expect(skillDirectory(plugins, pathToFileURL(profile + sep))).not.toBe(join(profile, 'preset', 'skills'))
     } finally {
       expect(dirname(resolve(profile))).toBe(resolve(tmpdir()))
@@ -77,12 +86,19 @@ describe('DSH 0.3.0 J-Space preset composition', () => {
     }
   })
 
-  it('keeps bundle and legacy composition equal apart from declaring skill baseUrl', () => {
-    const normalized = structuredClone(legacy)
-    normalized.find(row => row.id === 'skill-filesystem')!.config.customSkillDirs = row('skill-filesystem').config.customSkillDirs
-    expect(normalized).toEqual(plugins)
-    const ids = flatten(plugins).map(row => row.id)
-    expect(new Set(ids).size).toBe(ids.length)
+  it('preserves all shared rows, including official skills and Classic persona', () => {
+    for (const rows of [classic, plugins]) {
+      const expected = structuredClone(legacy)
+      expected.find(row => row.id === 'skill-filesystem')!.config.customSkillDirs[0] =
+        rows.find(row => row.id === 'skill-filesystem')!.config.customSkillDirs[0]
+      if (rows === plugins) {
+        expected.find(row => row.id === 'persona')!.config.prefix = row('persona').config.prefix
+        expected.push({ id: 'j-space-runtime', name: `${manifest.name}/runtime`, config: {} })
+      }
+      expect(rows).toEqual(expected)
+      const ids = flatten(rows).map(row => row.id)
+      expect(new Set(ids).size).toBe(ids.length)
+    }
   })
 
   it('leaves Team services and model-selection settings to the host', () => {

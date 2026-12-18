@@ -7,5 +7,4 @@ dist/
 .coverage
 __pycache__/
 *.py[cod]
-pnpm-lock.yaml
-
+*.tgz

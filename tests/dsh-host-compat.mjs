@@ -24,13 +24,11 @@ const basePatch = parse(join(host('dsh-base'), 'cordis.patch.yml'))
 const webPatch = parse(join(host('dsh-web-app'), 'cordis.patch.yml'))
 const warnings = []
 const warn = (...args) => warnings.push(args)
-const preset = jspacePatch[0].insert[0]
-const plugins = preset.config.plugins
+const presets = jspacePatch[0].insert
+assert.deepEqual(presets.map(row => row.config.id), ['j-space', 'j-space-classic'])
 const bundleSkillExpression = "process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(new URL('package.json', baseUrl)).resolve('@anonyjcy/dsh-j-space/package.json')), 'preset/skills')"
 const flatten = entries => entries.flatMap(entry => [entry, ...(entry.group ? flatten(entry.config ?? []) : [])])
-const all = flatten(plugins)
-assert(all.every(entry => !/ralph|agent-team/.test(entry.name)), 'Only the host composes Team services')
-// The persona and additional skill directory belong to J-Space.
+// Check the two owned rows separately; all other shared rows must match Standard.
 const owned = ['persona', 'skill-filesystem']
 
 const officialPlugins = standardPatch[0].insert[0].config.plugins
@@ -45,23 +43,30 @@ const normalize = entries => flatten(entries).map(entry => {
   }
   return result
 }).sort((a, b) => a.id.localeCompare(b.id))
-assert.deepEqual(normalize(plugins), normalize(officialPlugins), 'Parity with the installed DSH standard preset')
-assert.deepEqual(plugins.find(entry => entry.id === 'delegation'), officialDelegation, 'Standard scoped delegation and workflow group')
-assert.deepEqual(
-  Object.fromEntries(owned.map(id => [id, flatten(plugins).find(entry => entry.id === id)?.config])),
-  {
-    persona: { prefix: 'You are a coding agent powered by the {{model}} model, operating with the J-Space Cognition Suite SV1 architecture.' },
-    'skill-filesystem': { customSkillDirs: [{ __jsExpr: bundleSkillExpression }, ...officialPlugins.find(row => row.id === 'skill-filesystem').config.customSkillDirs] },
-  },
-  'Locally owned rows keep their exact J-Space configuration',
-)
-const normalizedLegacy = structuredClone(legacy)
-normalizedLegacy.find(entry => entry.id === 'skill-filesystem').config = plugins.find(entry => entry.id === 'skill-filesystem').config
-assert.deepEqual(normalizedLegacy, plugins)
-
 // Web composes Team services in the host and standard delegation tools in each preset.
 const { data: composed } = applyEntryPatches([], [...basePatch, ...webPatch, ...jspacePatch], warn)
-assert.deepEqual(composed.find(entry => entry.id === 'preset-j-space').config.plugins, plugins)
+for (const preset of presets) {
+  const { plugins, id } = preset.config
+  const native = id === 'j-space'
+  assert.equal(preset.name, '@deepseek-ai/dsh-agent-preset')
+  assert.equal(preset.id, `preset-${id}`)
+  assert.deepEqual(composed.filter(entry => entry.id === preset.id).map(entry => entry.config.plugins), [plugins])
+  assert(flatten(plugins).every(entry => !/ralph|agent-team/.test(entry.name)), 'Only the host composes Team services')
+  const runtime = { id: 'j-space-runtime', name: '@anonyjcy/dsh-j-space/runtime', config: {} }
+  const shared = plugins.filter(row => row.id !== runtime.id)
+  assert.deepEqual(normalize(shared), normalize(officialPlugins), `${id}: parity with the installed DSH standard preset`)
+  assert.deepEqual(plugins.find(entry => entry.id === 'delegation'), officialDelegation, 'Standard scoped delegation and workflow group')
+  const expected = structuredClone(legacy)
+  expected.find(row => row.id === 'skill-filesystem').config.customSkillDirs = [
+    { __jsExpr: native ? bundleSkillExpression.replace('preset/skills', 'native/skills') : bundleSkillExpression },
+    ...officialPlugins.find(row => row.id === 'skill-filesystem').config.customSkillDirs,
+  ]
+  if (native) {
+    expected.find(row => row.id === 'persona').config.prefix = 'You are a coding agent powered by the {{model}} model, using J-Space Native.'
+    expected.push(runtime)
+  }
+  assert.deepEqual(plugins, expected, `${id}: exact J-Space configuration`)
+}
 const hostRows = flatten(composed)
 for (const id of ['agent-team', 'tool-agent-team', 'ui-agent-team']) {
   const rows = hostRows.filter(entry => entry.id === id && !entry.disabled)
@@ -72,7 +77,6 @@ for (const id of ['tool-subagent-control', 'tool-subagent', 'tool-subagent-fork'
   assert.equal(rows.length, 1, id + ' has one base row')
   assert.equal(rows[0].disabled, true, id + ' is scoped to the Web preset')
 }
-assert.equal(preset.name, '@deepseek-ai/dsh-agent-preset')
 // Discover the actual installed baseline, or enforce an explicit release version.
 // Every coupled official package must still match; composition parity above is
 // deliberately exact so a newer host cannot silently weaken the contract.
@@ -82,6 +86,7 @@ for (const name of ['dsh', 'dsh-web-app', 'dsh-tool-agent-team']) {
 }
 const semver = hostRequire('semver')
 const ownManifest = JSON.parse(text(own('package.json')))
+assert(semver.satisfies(baseline, ownManifest.engines.dsh), 'DSH compatibility range admits the selected baseline')
 assert(semver.satisfies(manifest('cordis').version, ownManifest.peerDependencies['@deepseek-ai/cordis']), 'Cordis peer admits the actual host prerelease without includePrerelease override')
 assert.equal(warnings.length, 0, 'Official composition must apply without missing patch targets')
 console.log(JSON.stringify({ ok: true, baseline: manifest('dsh').version, check: 'official YAML dialect and profile patch semantics; standard composition parity; built-in Team', warnings }, null, 2))

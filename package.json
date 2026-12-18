@@ -1,11 +1,14 @@
 {
   "name": "@anonyjcy/dsh-j-space",
-  "version": "1.3.1",
-  "description": "J-Space Cognition Suite SV1 agent preset for DeepSeek Harness 0.3.0",
+  "version": "2.0.0",
+  "description": "J-Space Native and Classic agent presets for DeepSeek Harness",
   "icon": "./assets/icon.svg",
   "author": "anonyjcy",
   "license": "(MIT AND Apache-2.0)",
   "type": "module",
+  "engines": {
+    "dsh": "^0.3.0-rc.2"
+  },
   "main": "src/index.ts",
   "types": "src/index.ts",
   "bin": {
@@ -31,6 +34,9 @@
       "types": "./src/installer.ts",
       "default": "./src/installer.ts"
     },
+    "./runtime": "./lib/runtime/index.js",
+    "./runtime/locale/*.json": "./locale/*.json",
+    "./runtime/icon": "./assets/icon.svg",
     "./icon": "./assets/icon.svg",
     "./locale/*.json": "./locale/*.json",
     "./package.json": "./package.json"
@@ -44,6 +50,8 @@
     "assets",
     "locale",
     "src",
+    "native",
+    "lib",
     "bin",
     "preset",
     "vendor/j-space",
@@ -68,14 +76,32 @@
   "peerDependencies": {
     "@deepseek-ai/cordis": ">=4.0.2 <5 || ~4.0.5-alpha.1 || ~4.0.6-alpha.1"
   },
+  "dependencies": {
+    "zod": "4.6.6"
+  },
   "devDependencies": {
     "@deepseek-ai/cordis": "4.2.1",
+    "@deepseek-ai/dsh-agent": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-agent-preset-registry": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-fs": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-goal": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-llm": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-session": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-session-projection": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-subagent": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-system-prompt": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-tools": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-working-directory": "0.3.0-rc.2",
     "@types/node": "^22.20.5",
     "typescript": "^5.8.0",
     "vitest": "^4.1.0",
     "yaml": "^2.9.1"
   },
   "scripts": {
+    "generate:presets": "node tools/generate-presets.mjs",
+    "check:presets": "node tools/generate-presets.mjs --check",
+    "build": "node tools/generate-presets.mjs && tsc -p tsconfig.runtime.json",
+    "prepack": "npm run build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:controller": "python3 -B tests/dsh-cognition-contract.test.py",
@@ -83,6 +109,7 @@
     "test:lossless": "python3 -B tests/upstream-integrity.test.py",
     "test:upstream": "python3 -B tests/run-upstream-tests.py",
     "test:host": "node tests/dsh-host-compat.mjs",
+    "test:native-host": "node tests/native-host.mjs",
     "test:install": "node tests/dsh-install-smoke.mjs",
     "status": "node bin/cli.js status",
     "install:preset": "node bin/cli.js install",

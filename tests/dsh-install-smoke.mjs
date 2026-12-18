@@ -55,8 +55,15 @@ cli(['plugin', '--profile', 'web', 'add', tarball], 'plugin-add')
 const profileDir = join(env.DSH_HOME, 'profiles/web')
 const manifest = () => JSON.parse(readFileSync(join(profileDir, 'package.json'), 'utf8'))
 const packageName = '@anonyjcy/dsh-j-space'
+const presets = ['j-space', 'j-space-classic']
+const nativeTools = ['jspace_checkpoint', 'jspace_status', 'jspace_review']
 assert(manifest().dependencies[packageName], 'Native add persisted the tarball dependency')
 assert.equal(manifest().dsh.profile.bundles.filter(name => name === packageName).length, 1, 'Native add registered exactly one plugin bundle')
+const fromProfile = createRequire(join(profileDir, 'package.json'))
+assert.equal(fromProfile.resolve(`${packageName}/runtime`), join(dirname(fromProfile.resolve(`${packageName}/package.json`)), 'lib/runtime/index.js'))
+for (const resource of ['icon', 'locale/en.json', 'locale/zh.json']) {
+  assert.equal(fromProfile.resolve(`${packageName}/runtime/${resource}`), fromProfile.resolve(`${packageName}/${resource}`))
+}
 const importHost = name => import(pathToFileURL(hostRequire.resolve(name)))
 const { parseEntryYaml: parse } = await importHost('@deepseek-ai/cordis-plugin-include')
 const flatten = entries => entries.flatMap(entry => [entry, ...(entry.group ? flatten(entry.config ?? []) : [])])
@@ -64,13 +71,13 @@ const delegationRows = ['tool-subagent-control', 'tool-subagent', 'tool-subagent
 const hostTeamRows = ['agent-team', 'tool-agent-team', 'ui-agent-team']
 const delegationTools = ['subagent', 'subagent_fork', 'list_subagent_models', 'list_agents', 'send_message', 'wait_agent']
 const teamTools = ['team_task_create', 'team_task_get', 'team_task_list', 'team_task_update']
-function checkDump() {
-  const rows = parse(cli(['--profile', 'web', '--dump-config'], 'dump-config'))
-  const all = flatten(rows)
-  assert.equal(all.filter(row => row.id === 'preset-j-space').length, 1)
-  const preset = all.find(row => row.id === 'preset-j-space')
-  assert.equal(preset.config.id, 'j-space')
+const all = flatten(parse(cli(['--profile', 'web', '--dump-config'], 'dump-config')))
+for (const presetId of presets) {
+  assert.equal(all.filter(row => row.id === `preset-${presetId}`).length, 1)
+  const preset = all.find(row => row.id === `preset-${presetId}`)
+  assert.equal(preset.config.id, presetId)
   const local = flatten(preset.config.plugins)
+  assert.equal(local.filter(row => row.name === `${packageName}/runtime`).length, Number(presetId === 'j-space'))
   assert.equal(new Set(local.map(row => row.id)).size, local.length, 'No duplicate preset rows')
   assert(local.every(row => !/ralph|agent-team/.test(row.name)), 'Only the host mounts Team services and task tools')
   for (const id of hostTeamRows) {
@@ -82,9 +89,7 @@ function checkDump() {
     assert.equal(local.filter(row => row.id === id).length, 1, id)
     assert.equal(all.filter(row => row.id === id && !row.disabled).length, 0, `${id} must not also be host mounted`)
   }
-  return preset
 }
-checkDump()
 
 const bootApi = await importHost('@deepseek-ai/dsh-app-boot')
 async function runtime() {
@@ -112,19 +117,27 @@ async function runtime() {
       assert.equal(matching.length, 1, `${id} mounted only by built-in host composition`)
       assert.equal(matching[0].fiber?.state, 2, `${id} is active in real Loader`)
     }
-    const registered = await ctx.agentPresets.resolve('j-space')
+    for (const presetId of presets) await checkPreset(ctx, presetId)
+  } finally {
+    await ctx.fiber.dispose()
+  }
+}
+
+async function checkPreset(ctx, presetId) {
+    const native = presetId === 'j-space'
+    const registered = await ctx.agentPresets.resolve(presetId)
     assert(!registered.broken, `Preset activation failed: ${registered.broken}`)
-    const composition = (await ctx.agentPresets.compositionInventory()).find(row => row.id === 'j-space')
-    assert(composition && !composition.broken, 'Native preset has an activated standing composition')
+    const composition = (await ctx.agentPresets.compositionInventory()).find(row => row.id === presetId)
+    assert(composition && !composition.broken, `${presetId} has an activated standing composition`)
     for (const row of composition.rows) if (row.enabled === true) assert.equal(row.fiberState, 2, `${row.entryId} activated`)
-    const inspection = ctx.agentPresets.inspectCompositions().find(row => row.id === 'j-space')
+    const inspection = ctx.agentPresets.inspectCompositions().find(row => row.id === presetId)
     assert.deepEqual(inspection.leakedServices, [], 'Preset leaks no services outside its isolation realm')
     const modelSelection = { provider: 'fixture', model: 'jspace-smoke-model' }
     const handle = await ctx.agents.create({
       sessionId: randomUUID(),
-      meta: { cwd: workspace, agentPreset: 'j-space' },
+      meta: { cwd: workspace, agentPreset: presetId },
       agentOptions: modelSelection,
-      setup: async agentCtx => { await ctx.agentPresets.mount(agentCtx, 'j-space') },
+      setup: async agentCtx => { await ctx.agentPresets.mount(agentCtx, presetId) },
     })
     const { agent } = handle
     try {
@@ -135,18 +148,21 @@ async function runtime() {
       }
       const jspace = skills.filter(skill => skill.name === 'j-space')
       assert.equal(jspace.length, 1, 'Packaged J-Space is discovered once through real scoped host skills')
-      assert(jspace[0].path.includes('@anonyjcy') && jspace[0].path.endsWith('/preset/skills/j-space/SKILL.md'), 'Skill resolves inside the natively installed tarball')
+      const skillRoot = native ? 'native' : 'preset'
+      assert(jspace[0].path.includes('@anonyjcy') && jspace[0].path.endsWith(`/${skillRoot}/skills/j-space/SKILL.md`), 'Skill resolves inside the natively installed tarball')
+      assert.equal(skills.filter(skill => skill.name === 'j-space-security').length, Number(native))
       const definition = await ctx.skills.get('j-space', options)
-      assert(definition?.content.includes('control.py'), 'Real host loads the complete controller skill')
-      assert(!((await ctx.skills.list({ cwd: workspace })).some(skill => skill.name === 'j-space')), 'J-Space skill stays preset-scoped, not global')
+      assert(definition?.content.includes(native ? 'jspace_checkpoint' : 'control.py'), 'Real host loads the selected skill body')
+      assert(!((await ctx.skills.list({ cwd: workspace })).some(skill => skill.name.startsWith('j-space'))), 'J-Space skills stay preset-scoped, not global')
       const { renderPrompt } = await importHost('@deepseek-ai/dsh-system-prompt')
       async function checkStep(teamEnabled) {
         assert.equal(ctx.agentTeams.isEnabled(agent), teamEnabled)
         const { ToolStep } = await importHost('@deepseek-ai/dsh-tools/pipeline')
         const toolStep = ToolStep.capture(ctx.tools, agent)
         const assembly = await ctx.systemPrompt.assemble({ agent, scope: agent, modelSelection, toolStep })
-        assert.match(renderPrompt(assembly), /jspace-smoke-model.*J-Space Cognition Suite/)
+        assert.match(renderPrompt(assembly), native ? /jspace-smoke-model.*J-Space Native/ : /jspace-smoke-model.*J-Space Cognition Suite/)
         const names = assembly.tools.map(tool => tool.name)
+        for (const name of nativeTools) assert.equal(names.includes(name), native, `${presetId} scopes ${name}`)
         // The document plugin activates with the preset but waits for the office skill.
         for (const name of ['document_render', 'document_convert', 'document_recalculate']) {
           assert(!names.includes(name), name + ' must stay hidden before office skill activation')
@@ -168,9 +184,6 @@ async function runtime() {
     } finally {
       await handle.dispose()
     }
-  } finally {
-    await ctx.fiber.dispose()
-  }
 }
 await runtime()
 assert(!existsSync(join(env.DSH_HOME, '.agent-presets')), 'Native bundle integration must not depend on legacy preset auto-deployment')

@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.0.0 — J-Space Native
+
+- `j-space` now selects Native: scoped TypeScript runtime, a short skill and five on-demand modules. `j-space-classic` preserves the SV1 skill and Python controller.
+- Derive checkpoints and task revisions from DSH session events. Restore a bounded snapshot on cold resume or successful compaction, and recheck file evidence against the current local worktree before use.
+- Add `jspace_checkpoint`, `jspace_status` and `jspace_review` with distinct execution, test, evidence freshness and review states. Record review authority from actual DSH child runs; never equate self-checks with independent approval.
+- Build both preset declarations from the same template. Add disposable-host tests using a scripted model on DSH `0.3.0-rc.2`. Upgrade and rollback instructions are in the readme.
+
 ## 1.3.1 — 2026-12-16
 
 - Add custom SVG plugin icon (`assets/icon.svg`) and export `./icon`.
