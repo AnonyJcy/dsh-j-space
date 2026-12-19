@@ -42,7 +42,7 @@ Both presets build from the same DSH standard baseline, point to isolated skill 
 npm install -g @deepseek-ai/dsh@0.3.0-rc.2
 
 # Replace `web` with your profile name if you use a custom one
-dsh plugin --profile web add @anonyjcy/dsh-j-space@2.0.0
+dsh plugin --profile web add @anonyjcy/dsh-j-space@2.0.1
 ```
 
 **2. Restart DSH Web**
@@ -82,13 +82,51 @@ In profile overrides, `j-space-runtime` (`@anonyjcy/dsh-j-space/runtime`) accept
 | `recovery` | `true` | Inject bounded task snapshots on resume or completed compaction |
 | `snapshotChars` | `2000` | Maximum recovery snapshot length (`512`–`8000` chars) |
 | `strictReview` | `true` | Require a successful parent test receipt after child completion for `accepted` |
+| `executionGuidance` | `true` | Batch independent lookups, read targeted slices, reuse visible evidence, and verify requested outcomes. Disabling this guidance leaves tools and review requirements intact. |
+
+The guidance adds a small fixed input cost. It neither forces parallel execution nor replaces DSH tools. Repeated `jspace_status` calls in a turn can return `unchangedSinceSeq` after revalidation if the full reply remains visible. Pass `full: true` for full status. Compact checkpoint and review replies omit hashes; session metadata retains the full evidence.
 
 - **Models, tools, Teams, and permissions**: Controlled by your existing DSH setup. Both presets retain `dsh-doc`, `dsh-upgrade-plugin`, `apply_patch`, `cordis_inspect`, and standard subagent/Team tools.
 - **Verified boundaries**:
   - In DSH `0.3.0-rc.2`, persisted `tool/result` events store rendered text rather than raw shell DTOs; Native grants `tested` only from live `tools/result` execution outcomes or DSH `job/settled` records. After a cold process restart, un-jobbed shell results fall back to `unknown` (`tested: false`), marking dependent records stale until re-tested.
   - File revalidation requires a local workspace (`fs` + `workingDirectory`), rejects symlinks and files over 1 MiB, and marks missing/modified/cross-worktree files stale.
   - `agent/turn-stopping` logs failed tool-call diagnostics at turn end; it does not intercept already-streamed assistant replies.
-  - The packaged upstream archive remains strictly for Classic integrity verification and lossless restoration; this repository does not claim unmeasured cross-model token or pass-rate benchmarks for Native (see the pre-2.0 audit notes in [docs/J-SPACE-AUDIT.zh-CN.md](<docs/J-SPACE-AUDIT.zh-CN.md>)).
+  - The packaged upstream archive remains strictly for Classic integrity verification and lossless restoration; this repository does not generalize unmeasured cross-model claims (see the single-model sample below and pre-2.0 audit notes in [docs/J-SPACE-AUDIT.zh-CN.md](<docs/J-SPACE-AUDIT.zh-CN.md>)).
+
+---
+
+## Reference benchmark (Aider Polyglot sample)
+
+We sampled 8 medium-difficulty problems from [Aider-AI/polyglot-benchmark](https://github.com/Aider-AI/polyglot-benchmark) (Python: `bowling`, `forth`, `sgf-parsing`, `rest-api`; JavaScript: `promises`, `state-of-tic-tac-toe`, `react`, `rectangles`; 198 assertions total) and ran an **AB-BA serial paired** comparison against [dsh-claude-preset](https://github.com/killher1/dsh-claude-preset) (`1.0.4`, `claude-code`) inside an isolated DSH `0.3.0-rc.2` host (16 runs total; model `deepseek-v4.1-flash-sg`, `temperature: 0.3`, 9-round cap, sanitized summary only). All 8 official reference solutions passed in an isolated empty `HOME` before benchmarking.
+
+| Metric | J-Space Native | `dsh-claude-preset` | Notes |
+| --- | ---: | ---: | --- |
+| Final pass rate | **7 / 8** | 6 / 8 | `dsh-claude-preset` broke a passing `bowling` draft and hit the cap |
+| First-draft pass rate | **3 / 8** | 2 / 8 | Evaluated before the first `run_tests` call |
+| Total tokens (8 tasks) | **1,000,488** | 1,489,305 | **33% fewer (-488,817)** |
+| Total tokens excl. `bowling` (7 tasks) | **933,109** | 1,140,967 | **Still 18% fewer** |
+| Mean / median tokens | **125,061 / 120,279** | 186,163 / 182,288 | Lower on **7 / 8** paired tasks |
+| Mean round-1 input tokens | **11,115** | 17,712 | ~**6,597** fewer fixed input tokens per round |
+| Mean rounds / test runs | **6.25 / 2.00** | 6.50 / 2.38 | — |
+| Mean thinking tokens / latency | **9,327 / 57.7s** | 11,447 / 65.4s | Per-task latency varied with API stalls (faster on 3/8) |
+
+<details>
+<summary>Per-task breakdown (8 tasks × 2 presets)</summary>
+
+| Task | J-Space Native (tokens / rounds) | 1st→Final | `dsh-claude-preset` (tokens / rounds) | 1st→Final |
+| --- | ---: | :---: | ---: | :---: |
+| Py `bowling` | **67,379** / 4 | ✅ → ✅ | 348,338 / 9 (cap) | ❌ → ❌ |
+| Py `forth` | **120,279** / 6 | ❌ → ✅ | 182,288 / 6 | ❌ → ✅ |
+| Py `sgf-parsing` | **67,424** / 5 | ✅ → ✅ | 101,987 / 4 | ✅ → ✅ |
+| Py `rest-api` | **102,205** / 6 | ❌ → ✅ | 152,187 / 7 | ❌ → ✅ |
+| JS `promises` | **218,130** / 9 (cap) | ❌ → ❌ | 252,945 / 9 (cap) | ❌ → ❌ |
+| JS `state-of-tic-tac-toe` | **123,660** / 7 | ❌ → ✅ | 151,904 / 6 | ❌ → ✅ |
+| JS `react` | 214,865 / 8 | ❌ → ✅ | **212,992** / 7 | ❌ → ✅ |
+| JS `rectangles` | **86,546** / 5 | ✅ → ✅ | 86,664 / 4 | ✅ → ✅ |
+
+</details>
+
+> **Scope & limits**: This reflects a single model and 8 single-file exercises under restricted tools (Python via stdlib `unittest`, JS via `vitest` with all `xtest` enabled) and should not be generalized to all models or large multi-file repositories. `jspace_*` tools were called `0/8` times—single-file exercises stayed at `low/medium` with no extra ledger overhead. Checkpointing, compaction recovery, and strict review are validated separately by unit tests and `test:native-host`.
 
 ---
 
@@ -97,7 +135,7 @@ In profile overrides, `j-space-runtime` (`@anonyjcy/dsh-j-space/runtime`) accept
 <details>
 <summary>Upgrading from 1.x to 2.0 and rollback</summary>
 
-1. **Upgrade**: Run `dsh plugin --profile web add @anonyjcy/dsh-j-space@2.0.0` in the same profile and restart DSH Web.
+1. **Upgrade**: Run `dsh plugin --profile web add @anonyjcy/dsh-j-space@2.0.1` in the same profile and restart DSH Web.
 2. **Preset IDs & existing ledgers**: `j-space` now maps to **J-Space Native**. Existing `.jspace/control.json` files are **not** auto-migrated; finish in-progress Classic tasks under **J-Space Classic** (`j-space-classic`).
 3. **Custom overrides**: If you override `preset-j-space`'s `config.plugins`, update `skill-filesystem` to `native/skills` and include `{ id: 'j-space-runtime', name: '@anonyjcy/dsh-j-space/runtime', config: {} }`.
 4. **Rollback to 1.3.1**: Run `dsh plugin --profile web add @anonyjcy/dsh-j-space@1.3.1` and restart DSH Web. Existing `.jspace/` records remain intact.
@@ -143,7 +181,7 @@ Against an isolated DSH `0.3.0-rc.2` installation (`node_modules` directory), ru
 npm run test:host -- /path/to/isolated-host/node_modules 0.3.0-rc.2
 npm run test:native-host -- /path/to/isolated-host/node_modules
 npm pack
-npm run test:install -- /path/to/isolated-host/node_modules /absolute/anonyjcy-dsh-j-space-2.0.0.tgz 0.3.0-rc.2
+npm run test:install -- /path/to/isolated-host/node_modules /absolute/anonyjcy-dsh-j-space-2.0.1.tgz 0.3.0-rc.2
 ```
 
 </details>

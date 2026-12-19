@@ -42,7 +42,7 @@
 npm install -g @deepseek-ai/dsh@0.3.0-rc.2
 
 # 若使用自定义 profile，把 web 替换为你的 profile 名
-dsh plugin --profile web add @anonyjcy/dsh-j-space@2.0.0
+dsh plugin --profile web add @anonyjcy/dsh-j-space@2.0.1
 ```
 
 **2. 重启 DSH Web**
@@ -82,13 +82,51 @@ dsh plugin --profile web add "$PWD"
 | `recovery` | `true` | 是否在恢复会话或成功压缩后注入任务快照 |
 | `snapshotChars` | `2000` | 恢复快照字符上限（`512`–`8000`） |
 | `strictReview` | `true` | 是否要求 `accepted` 复核绑定子运行结束后的父会话测试成功回执 |
+| `executionGuidance` | `true` | Native 执行指引：合并独立查询、按需读取、复用证据、避免重复探索与无效重试；关闭不影响工具或复核规则 |
+
+执行指引会增加少量固定输入，不会强制并行或替换 DSH 工具。同轮重复查询 `jspace_status` 时，若复验结果一致且完整回执仍在当前上下文中，可返回 `unchangedSinceSeq`；传入 `full: true` 可取完整状态。检查点与复核的简短回复不含文件指纹，完整证据仍保存在会话元数据中。
 
 - **模型、工具、团队与权限**：沿用 DSH 现有配置。两个预设均保留 `dsh-doc`、`dsh-upgrade-plugin`、`apply_patch`、`cordis_inspect` 与标准子智能体/团队工具；Team 开关仍由根会话控制。
 - **可核验边界（按实测与源码声明）**：
   - 在 DSH `0.3.0-rc.2` 中，日志里 `tool/result` 仅保存渲染文本；Native 仅依据运行时 `tools/result` 实测退出码或 DSH `job/settled` 账本判定测试成功。冷重启后，未由后台作业记录的早期 Shell 结果会保守降级为 `unknown`（`tested: false`），依赖它的旧检查点/复核会标为过期直到重新验证。
   - 文件证据仅支持本地工作区，不支持跨工作树或远端主机；工作区变更、文件缺失、符号链接或内容修改都会使相关证据失效。
   - `agent/turn-stopping` 仅记录回合失败调用诊断，不拦截已经流式输出的普通对话文本。
-  - 压缩归档仍只用于 Classic 上游完整性校验与无损还原；本仓库不将未实测的跨模型基准收益当作 Native 结论（设计审计记录见 [docs/J-SPACE-AUDIT.zh-CN.md](<docs/J-SPACE-AUDIT.zh-CN.md>)）。
+  - 压缩归档仍只用于 Classic 上游完整性校验与无损还原；本仓库不将未实测的跨模型基准收益当作通用结论（单模型抽样见下方实测参考，设计审计记录见 [docs/J-SPACE-AUDIT.zh-CN.md](<docs/J-SPACE-AUDIT.zh-CN.md>)）。
+
+---
+
+## 实测参考（Aider Polyglot 抽样）
+
+基于公开题库 [Aider-AI/polyglot-benchmark](https://github.com/Aider-AI/polyglot-benchmark) 抽取 8 道中等难度题（Python：`bowling`、`forth`、`sgf-parsing`、`rest-api`；JavaScript：`promises`、`state-of-tic-tac-toe`、`react`、`rectangles`，共 198 条断言），在隔离 DSH `0.3.0-rc.2` 宿主下与同生态预设 [dsh-claude-preset](https://github.com/killher1/dsh-claude-preset)（`1.0.4`，`claude-code`）做 **AB-BA 串行配对**对照，共 16 次运行（模型 `deepseek-v4.1-flash-sg`、`temperature: 0.3`、单题上限 9 轮，脱敏仅保留汇总与题目维度数据）。正式测试前，8 题官方参考解均在隔离空 `HOME` 下通过验证。
+
+| 指标 | J-Space Native | `dsh-claude-preset` | 说明 |
+| --- | ---: | ---: | --- |
+| 终版通过率 | **7 / 8** | 6 / 8 | `bowling` 参考预设在通过后再次修改导致超限 |
+| 首版通过率（首次 `run_tests` 前） | **3 / 8** | 2 / 8 | — |
+| 8 题总 Token | **1,000,488** | 1,489,305 | **少 33%（-488,817）** |
+| 剔除 `bowling`（7 题）总 Token | **933,109** | 1,140,967 | **仍少 18%** |
+| 平均 / 中位 Token | **125,061 / 120,279** | 186,163 / 182,288 | 逐题更省 **7 / 8** |
+| 首轮平均输入 Token | **11,115** | 17,712 | 每轮固定少约 **6,597** 输入 Token |
+| 平均轮次 / 测试调用 | **6.25 / 2.00** | 6.50 / 2.38 | — |
+| 平均推理 Token / 耗时 | **9,327 / 57.7s** | 11,447 / 65.4s | 耗时受单轮接口波动影响（逐题更快 3/8） |
+
+<details>
+<summary>逐题明细（8 题 × 2 预设）</summary>
+
+| 题目 | J-Space Native（总 Token / 轮次） | 首版→终版 | `dsh-claude-preset`（总 Token / 轮次） | 首版→终版 |
+| --- | ---: | :---: | ---: | :---: |
+| Py `bowling` | **67,379** / 4 | ✅ → ✅ | 348,338 / 9（超限） | ❌ → ❌ |
+| Py `forth` | **120,279** / 6 | ❌ → ✅ | 182,288 / 6 | ❌ → ✅ |
+| Py `sgf-parsing` | **67,424** / 5 | ✅ → ✅ | 101,987 / 4 | ✅ → ✅ |
+| Py `rest-api` | **102,205** / 6 | ❌ → ✅ | 152,187 / 7 | ❌ → ✅ |
+| JS `promises` | **218,130** / 9（超限） | ❌ → ❌ | 252,945 / 9（超限） | ❌ → ❌ |
+| JS `state-of-tic-tac-toe` | **123,660** / 7 | ❌ → ✅ | 151,904 / 6 | ❌ → ✅ |
+| JS `react` | 214,865 / 8 | ❌ → ✅ | **212,992** / 7 | ❌ → ✅ |
+| JS `rectangles` | **86,546** / 5 | ✅ → ✅ | 86,664 / 4 | ✅ → ✅ |
+
+</details>
+
+> **口径与边界**：仅代表单模型、单批 8 道单文件编程题在当前工具限制下的表现（Python 用标准库 `unittest`，JS 用 `vitest` 并启用全部 `xtest`），不能外推为全模型或大型多文件仓库结论。8 题中 `jspace_*` 调用次数均为 `0/8`——单文件任务停留在 `low/medium` 档，未引入额外账本开销；检查点、压缩恢复与严格复核由单元测试和 `test:native-host` 单独验证。
 
 ---
 
@@ -97,7 +135,7 @@ dsh plugin --profile web add "$PWD"
 <details>
 <summary>从 1.x 升级到 2.0 及回退方式</summary>
 
-1. **升级**：在原 profile 执行 `dsh plugin --profile web add @anonyjcy/dsh-j-space@2.0.0` 并重启 DSH Web。
+1. **升级**：在原 profile 执行 `dsh plugin --profile web add @anonyjcy/dsh-j-space@2.0.1` 并重启 DSH Web。
 2. **预设切换与旧任务**：`1.x` 的 `j-space` 在 `2.0.0` 升级为 **J-Space Native**，不会自动改写或迁移已有 `.jspace/control.json`。如果仓库里有正在进行中的旧任务，请先在 **J-Space Classic**（`j-space-classic`）会话中继续完成。
 3. **自定义覆盖检查**：若你在 profile 中覆盖了 `preset-j-space` 的 `config.plugins`，请同步更新 `skill-filesystem` 指向 `native/skills`，并保留 `{ id: 'j-space-runtime', name: '@anonyjcy/dsh-j-space/runtime', config: {} }`。
 4. **回退到 1.3.1**：执行 `dsh plugin --profile web add @anonyjcy/dsh-j-space@1.3.1` 并重启 DSH Web，已有 `.jspace/` 记录可继续保留使用。
@@ -143,7 +181,7 @@ pnpm run test:upstream
 npm run test:host -- /path/to/isolated-host/node_modules 0.3.0-rc.2
 npm run test:native-host -- /path/to/isolated-host/node_modules
 npm pack
-npm run test:install -- /path/to/isolated-host/node_modules /absolute/anonyjcy-dsh-j-space-2.0.0.tgz 0.3.0-rc.2
+npm run test:install -- /path/to/isolated-host/node_modules /absolute/anonyjcy-dsh-j-space-2.0.1.tgz 0.3.0-rc.2
 ```
 
 </details>

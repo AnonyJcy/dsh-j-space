@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.0.1 — 2026-12-19
+
+- Add optional `executionGuidance` runtime option (default `true`) injecting a short preset section (`j-space:execution`) for batching independent lookups, targeted reads, reusing visible evidence, and stopping once requested outcomes pass.
+- Tighten the Native skill entry, security skill description, and `jspace_*` tool schemas while keeping full Native capabilities and strict review intact.
+- Return compact rendered replies from `jspace_checkpoint` and `jspace_review` while persisting full trusted receipts and file digests in `presentationMeta`.
+- Deduplicate repeated `jspace_status` queries in the same turn with `unchangedSinceSeq` (pass `full: true` to force full output), and deduplicate recovery snapshots while preserving the latest valid test and checkpoint references.
+- Document a sanitized 8-task Aider Polyglot paired reference benchmark in both readmes.
+
 ## 2.0.0 — J-Space Native
 
 - `j-space` now selects Native: scoped TypeScript runtime, a short skill and five on-demand modules. `j-space-classic` preserves the SV1 skill and Python controller.

@@ -2,6 +2,8 @@
 
 For a conclusion needed after a handoff or interruption, retain the claim, the relevant source or artifact version, what was observed, the verification scope, and the next unresolved decision. Prefer a stable reference over copied output. Omit credentials, raw logs, personal data, and private reasoning.
 
+For handoff, put the verified change and remaining blocker in `summary`, the next discriminating action in `next`, and supporting paths and receipt IDs in their own fields. Do not copy the host's compaction summary. An `unchangedSinceSeq` reply refers to an earlier status in this turn; use `full: true` only if that result is unavailable.
+
 Distinguish these questions rather than collapsing them into a single pass flag:
 
 - **Recorded:** Is there a receipt for the observation?

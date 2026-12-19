@@ -1,6 +1,6 @@
 ---
 name: j-space-security
-description: "Audit a defensive security claim, review a proposed safeguard, or verify a remediation against supplied evidence and isolated regression fixtures. Use for security-specific reviews, not routine code changes."
+description: "Audit defensive controls and verify security fixes against evidence. Skip routine edits."
 ---
 
 # J-Space Security — defensive review

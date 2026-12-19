@@ -45,12 +45,20 @@ function parse<T>(schema: z.ZodType<T>, input: unknown): T {
 
 const seqSchema = {
   type: 'array', items: { type: 'integer' },
-  description: 'Up to 8 successful tool result seqs from this session’s jspace_status.',
+  description: '≤8 success seqs from jspace_status.',
 }
-const summarySchema = { type: 'string', description: 'Concise observation and scope, <=320 characters. Omit secrets and raw logs.' }
+const summarySchema = { type: 'string', description: '≤320 chars; no secrets/logs.' }
 const output: ToolDefinition['output'] = {
   schema: { type: 'object', properties: { jspace: { type: 'object' } }, required: ['jspace'], additionalProperties: false },
-  render: (_, value) => [{ type: 'text', text: JSON.stringify(value) }],
+  render: (_, value) => {
+    // The model already sent the summary, paths and next action. Keep hashes
+    // and the full task in committed metadata, not in every subsequent prompt.
+    const { jspace: r } = value as { jspace: TrustedReceipt }
+    const jspace = r.kind === 'checkpoint'
+      ? { id: r.id, tested: r.tested, files: r.files.length, closed: r.task.closed }
+      : { checkpointId: r.checkpointId, verdict: r.verdict, tested: r.tested }
+    return [{ type: 'text', text: JSON.stringify({ jspace }) }]
+  },
   // DSH persists presentation metadata, not the execution-only value. A
   // rejected, aborted or uncommitted call must never update the projection.
   presentationMeta: (_, value) => value,
@@ -83,16 +91,19 @@ export function registerNativeTools(
     return { agent, state }
   }
 
+  // Cache only a comparison baseline, never a substitute for live evidence.
+  // A new Agent (resume/fork) or plugin instance always starts with a full reply.
+  const statusBase = new WeakMap<Agent, { turn: number; callSeq: number; callId: string; json: string }>()
   ctx.tools.register({
     name: 'jspace_status',
-    description: 'Inspect the current task, recent tool receipts, child runs and latest checkpoint/review freshness.',
-    parameters: { type: 'object', properties: {}, additionalProperties: false },
+    description: 'Task, receipts, children and evidence freshness.',
+    parameters: { type: 'object', properties: { full: { type: 'boolean' } }, additionalProperties: false },
     output: {
       schema: { type: 'object' },
       render: (_, value) => [{ type: 'text', text: JSON.stringify(value) }],
     },
     async execute(input, exec) {
-      parse(z.strictObject({}), input)
+      const { full } = parse(z.strictObject({ full: z.boolean().optional() }), input)
       const { agent, state } = current(exec)
       const checkpoints = []
       for (const cp of state.checkpoints.slice(-2)) {
@@ -112,22 +123,45 @@ export function registerNativeTools(
         return { id, runId, stopReason: stopReason ?? 'pending',
           ...(run?.parentSessionId === agent.id && latest?.author === id ? { checkpointId: latest.id } : {}) }
       })
-      const tools = state.tools.slice(-16).map(({ seq, name, status, tested }) => ({ seq, name, status, tested }))
-      return { task: state.task ?? null, strictReview: options.strictReview, tools, checkpoints, reviews, children }
+      const tools = state.tools.filter(t => !t.name.startsWith('jspace_')).slice(-16)
+        .map(({ seq, name, status, tested }) => ({ seq, name, status, tested }))
+      const reply = { task: state.task ?? null, strictReview: options.strictReview, tools, checkpoints, reviews, children }
+      const call = state.pending.find(c => c.name === 'jspace_status' && c.callId === exec.callId)
+      if (!call || exec.parent || state.compacting) return reply
+
+      const json = JSON.stringify(reply)
+      const base = statusBase.get(agent)
+      if (!full && base && base.turn === call.turn && base.callSeq > state.compactionSeq && base.json === json) {
+        // Reference only a committed full reply, never an in-flight call or another delta.
+        const prior = state.tools.find(t => t.name === call.name && t.callId === base.callId
+          && t.seq > base.callSeq && t.seq < call.seq && t.status === 'success')
+        // Pruning can replace a tool result without completing a compaction.
+        // Do not point the model to a missing or transformed reply.
+        const visible = prior && agent.session.surface.nodes.findLast(seq => seq === prior.seq)
+        const event = visible === undefined ? undefined : agent.session.eventAt(visible)
+        if (event?.type === 'tool/result' && event.data.turn === call.turn) {
+          const blocks = event.data.message.content
+          if (blocks.length === 1 && blocks[0].type === 'text' && blocks[0].text === json) {
+            return { unchangedSinceSeq: event.seq, refresh: 'full:true' }
+          }
+        }
+      }
+      statusBase.set(agent, { turn: call.turn, callSeq: call.seq, callId: call.callId, json })
+      return reply
     },
   })
 
   ctx.tools.register({
     name: 'jspace_checkpoint',
-    description: 'Record progress and evidence for recovery. A checkpoint is not an approval.',
+    description: 'Save a milestone for recovery, not approval.',
     parameters: {
       type: 'object', additionalProperties: false, required: ['summary', 'next'],
       properties: {
         summary: summarySchema,
-        next: { type: 'string', description: 'Next action or remaining limits, <=240 characters.' },
-        goal: { type: 'string', description: 'New task only, <=320 characters. Defaults to summary.' },
-        close: { type: 'boolean', description: 'End this task’s recovery reminders; not an acceptance.' },
-        files: { type: 'array', items: { type: 'string' }, description: 'Up to 8 workspace-relative files, / separators, <=1 MiB each.' },
+        next: { type: 'string', description: 'Next step, ≤240 chars.' },
+        goal: { type: 'string', description: 'New task only; defaults to summary.' },
+        close: { type: 'boolean', description: 'Stop recovery.' },
+        files: { type: 'array', items: { type: 'string' }, description: '≤8 workspace-relative paths (/), ≤1 MiB each.' },
         toolSeqs: seqSchema,
       },
     },
@@ -154,15 +188,15 @@ export function registerNativeTools(
 
   ctx.tools.register({
     name: 'jspace_review',
-    description: 'Review a current checkpoint. Accept only a completed child’s report with rechecked files. Self-checks never grant independent approval.',
+    description: 'Accept only completed child work with revalidated files.',
     parameters: {
       type: 'object', additionalProperties: false, required: ['checkpointId', 'verdict', 'summary'],
       properties: {
-        checkpointId: { type: 'string', description: 'Latest checkpoint ID from jspace_status.' },
-        runId: { type: 'string', description: 'Completed child run from jspace_status. Omit for your own checkpoint.' },
+        checkpointId: { type: 'string', description: 'Latest checkpoint ID.' },
+        runId: { type: 'string', description: 'Child only; see jspace_status.' },
         verdict: { type: 'string', enum: ['self_checked', 'accepted', 'rejected'] },
         summary: summarySchema,
-        toolSeqs: { ...seqSchema, description: `${seqSchema.description} Strict acceptance requires a successful test after the child finished.` },
+        toolSeqs: { ...seqSchema, description: `${seqSchema.description} Strict: parent test after child completion.` },
       },
     },
     output,

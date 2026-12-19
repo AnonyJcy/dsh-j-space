@@ -51,7 +51,7 @@ function skillDirectory(entries: Entry[], baseUrl: URL) {
 
 describe('DSH 0.3.0 J-Space preset composition', () => {
   it('declares Native and Classic once, using separate packaged skill roots', () => {
-    expect(manifest.version).toBe('2.0.0')
+    expect(manifest.version).toBe('2.0.1')
     expect(bundle).toHaveLength(1)
     expect(bundle[0].insert).toMatchObject([
       { id: 'preset-j-space', name: '@deepseek-ai/dsh-agent-preset', config: { id: 'j-space', name: 'J-Space Native' } },

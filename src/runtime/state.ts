@@ -318,11 +318,18 @@ export function recoverySnapshot(state: NativeState): string {
   const current = state.task
   if (!current || current.closed) return ''
   const latest = state.checkpoints.findLast(c => sameTask(current, c.task))
-  const tools = state.tools.filter(t => t.taskId === current.id && t.version === current.version).slice(-6)
+  const recent = state.tools.filter(t => t.taskId === current.id && t.version === current.version && !t.name.startsWith('jspace_'))
+  // Keep the latest successful test addressable even after several follow-up reads.
+  const lastTest = recent.findLast(t => t.tested && t.status === 'success')
+  const tools = recent.slice(-6)
+  if (lastTest && !tools.includes(lastTest)) tools[0] = lastTest
+  const reviews = state.reviews.filter(r => !r.stale).slice(-3)
+  const summary = latest?.summary
   return JSON.stringify({
     goal: current.goal.slice(0, 320), version: current.version,
-    ...(latest?.stale ? { stale: true } : { next: current.next, summary: latest?.summary }),
-    tools: tools.map(t => ({ seq: t.seq, name: t.name.slice(0, 48), status: t.status, tested: t.tested })),
-   reviews: state.reviews.filter(r => !r.stale).slice(-3).map(r => ({ seq: r.seq, verdict: r.verdict })),
+    ...(latest?.stale ? { stale: true } : { next: current.next, checkpointId: latest?.id,
+      summary: summary === current.goal || summary === current.next ? undefined : summary }),
+    tools: tools.length ? tools.map(t => ({ seq: t.seq, name: t.name.slice(0, 48), status: t.status, tested: t.tested || undefined })) : undefined,
+    reviews: reviews.length ? reviews.map(r => ({ seq: r.seq, verdict: r.verdict })) : undefined,
   })
 }

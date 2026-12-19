@@ -173,7 +173,10 @@ async function native(a, b) {
       turn(a, 'record A', 'jspace_checkpoint', { summary: markerA, next: 'Inspect A', files: ['source.txt'] }),
       turn(b, 'record B', 'jspace_checkpoint', { summary: markerB, next: 'Inspect B', files: [] }),
     ])
-    const record = output(left).jspace
+    const visible = output(left).jspace
+    const record = left.emitted.find(e => e.type === 'tool/result' && e.data.meta?.jspace?.id === visible.id)?.data.meta.jspace
+    assert(record, 'Missing durable checkpoint metadata')
+    assert.deepEqual(visible, { id: record.id, tested: false, files: 1, closed: false })
     assert.equal(record.summary, markerA)
     assert.equal(record.author, a.id)
     assert(record.id)
@@ -182,7 +185,8 @@ async function native(a, b) {
     assert.equal(record.files[0].path, 'source.txt')
     assert.equal(record.files[0].sha256, digest)
     assert.match(record.files[0].workspace, /^[0-9a-f]{64}$/)
-    assert.equal(output(right).jspace.summary, markerB)
+    assert.equal(output(right).jspace.files, 0)
+    assert(right.emitted.some(e => e.type === 'tool/result' && e.data.meta?.jspace?.summary === markerB))
     const self = { checkpointId: record.id, summary: 'Reviewed A' }
     const refused = await turn(a, 'self-acceptance', 'jspace_review', { ...self, verdict: 'accepted' })
     assert.equal(refused.result.isError, true, 'A session cannot independently approve its own evidence')
