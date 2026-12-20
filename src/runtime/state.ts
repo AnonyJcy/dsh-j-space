@@ -26,7 +26,7 @@ const review = z.strictObject({
   ...evidence, checkpointId: id, checkpointSeq: seq, reviewer: id, runId: id.optional(),
   verdict: z.enum(['accepted', 'rejected', 'self_checked']),
 })
-const receipt = z.discriminatedUnion('kind', [
+export const receipt = z.discriminatedUnion('kind', [
   checkpoint.extend({ kind: z.literal('checkpoint') }),
   review.extend({ kind: z.literal('review') }),
 ])

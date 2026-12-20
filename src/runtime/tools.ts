@@ -4,7 +4,7 @@ import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { ToolDefinition, ToolRunContext } from '@deepseek-ai/dsh-tools'
 import { z } from 'zod'
 import { hashEvidence, MAX_FILES, revalidateEvidence } from './evidence.ts'
-import type { NativeState, TrustedReceipt } from './state.ts'
+import { receipt, type NativeState, type TrustedReceipt } from './state.ts'
 
 interface ChildRun {
   runId: string
@@ -23,6 +23,7 @@ interface NativeToolOptions {
 
 const note = (length: number) => z.string().trim().min(1).max(length)
 const toolSeqs = z.array(z.number().int().nonnegative()).max(8).optional()
+const statusInput = z.strictObject({ full: z.boolean().optional() })
 const checkpointInput = z.strictObject({
   summary: note(320), next: note(240), goal: note(320).optional(), close: z.boolean().optional(),
   files: z.array(note(240)).max(MAX_FILES).optional(), toolSeqs,
@@ -64,6 +65,24 @@ const output: ToolDefinition['output'] = {
   presentationMeta: (_, value) => value,
 }
 
+// Replay only committed receipts; never label a requested verdict as granted.
+function receiptView(kind: TrustedReceipt['kind']): NonNullable<ToolDefinition['presentResult']> {
+  return (_, result) => {
+    if (result.isError) return undefined
+    const meta = result.meta
+    const parsed = receipt.safeParse(meta && typeof meta === 'object' && 'jspace' in meta ? meta.jspace : undefined)
+    if (!parsed.success || parsed.data.kind !== kind) return undefined
+    const r = parsed.data
+    const title = r.kind === 'checkpoint'
+      ? `J-Space · ${r.task.closed ? '结束恢复' : '保存检查点'} · ${r.files.length} 个文件`
+      : `J-Space · ${{ self_checked: '自查', accepted: '独立验收通过', rejected: '复核未通过' }[r.verdict]}`
+    return { card: 'generic', title, content: [{ type: 'text', text: [r.summary,
+      ...(r.kind === 'checkpoint' && !r.task.closed ? [`下一步：${r.next}`] : []),
+      r.tested ? '已关联成功测试回执' : '未关联成功测试回执',
+    ].join('\n') }] }
+  }
+}
+
 function verifiedTools(state: NativeState, seqs: number[] = []) {
   if (new Set(seqs).size !== seqs.length) throw new Error('Duplicate tool receipt.')
   const records = seqs.map(seq => {
@@ -97,13 +116,14 @@ export function registerNativeTools(
   ctx.tools.register({
     name: 'jspace_status',
     description: 'Task, receipts, children and evidence freshness.',
-    parameters: { type: 'object', properties: { full: { type: 'boolean' } }, additionalProperties: false },
+    parameters: { type: 'object', properties: { full: { type: 'boolean', description: 'Bypass unchanged-state shorthand.' } }, additionalProperties: false },
+    presentCall: () => ({ card: 'generic', kind: 'read', title: 'J-Space · 核对任务与证据' }),
     output: {
       schema: { type: 'object' },
       render: (_, value) => [{ type: 'text', text: JSON.stringify(value) }],
     },
     async execute(input, exec) {
-      const { full } = parse(z.strictObject({ full: z.boolean().optional() }), input)
+      const { full } = parse(statusInput, input)
       const { agent, state } = current(exec)
       const checkpoints = []
       for (const cp of state.checkpoints.slice(-2)) {
@@ -153,6 +173,8 @@ export function registerNativeTools(
 
   ctx.tools.register({
     name: 'jspace_checkpoint',
+    presentCall: () => ({ card: 'generic', kind: 'other', title: 'J-Space · 记录检查点' }),
+    presentResult: receiptView('checkpoint'),
     description: 'Save a milestone for recovery, not approval.',
     parameters: {
       type: 'object', additionalProperties: false, required: ['summary', 'next'],
@@ -188,7 +210,9 @@ export function registerNativeTools(
 
   ctx.tools.register({
     name: 'jspace_review',
-    description: 'Accept only completed child work with revalidated files.',
+    presentCall: () => ({ card: 'generic', kind: 'other', title: 'J-Space · 复核检查点' }),
+    presentResult: receiptView('review'),
+    description: 'Self-check own work; accept only completed child work with revalidated files.',
     parameters: {
       type: 'object', additionalProperties: false, required: ['checkpointId', 'verdict', 'summary'],
       properties: {

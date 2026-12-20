@@ -6,11 +6,11 @@
 
 [简体中文](<README.md>) | **English**
 
-> **In short**: J-Space 2.0 dual-preset plugin for DeepSeek Harness (DSH)—**J-Space Native** integrates directly with DSH session logs, compaction recovery, file-digest revalidation, and subagent review; **J-Space Classic** preserves the upstream SV1 protocol and Python controller.
+> **J-Space** provides two DeepSeek Harness (DSH) presets. **J-Space Native** enhances `/goal` with milestone guidance, compaction recovery, file-digest revalidation and subagent review. **J-Space Classic** preserves the upstream SV1 protocol and Python controller.
 
 ---
 
-## Dual-preset architecture in 2.0
+## Dual-preset architecture
 
 Both presets build from the same DSH standard baseline, point to isolated skill trees, leave DSH core untouched, and keep `standard` and other presets isolated:
 
@@ -33,16 +33,16 @@ Both presets build from the same DSH standard baseline, point to isolated skill 
 
 ## Quick start in 3 steps
 
-**Requirements**: DSH `0.3.0-rc.2` (Cordis `4.2.1`) and Node.js `^24.22.3 || >=26.13.1`. **J-Space Native** does not require Python; Python `3.10+` is only needed for **J-Space Classic** (`control.py`) or upstream integrity scripts.
+**Requirements**: Recommended DSH `0.3.0-rc.4`, also tested with `0.3.0-rc.2` (Cordis `4.2.1`) and Node.js `^24.22.3 || >=26.13.1`. **J-Space Native** does not require Python; Python `3.10+` is only needed for **J-Space Classic** (`control.py`) or upstream integrity scripts.
 
 **1. Add the plugin to DSH**
 
 ```bash
 # Skip this if you already have the matching DSH version installed
-npm install -g @deepseek-ai/dsh@0.3.0-rc.2
+npm install -g @deepseek-ai/dsh@0.3.0-rc.4
 
 # Replace `web` with your profile name if you use a custom one
-dsh plugin --profile web add @anonyjcy/dsh-j-space@2.0.1
+dsh plugin --profile web add @anonyjcy/dsh-j-space@2.1.0
 ```
 
 **2. Restart DSH Web**
@@ -74,15 +74,40 @@ The build generates [cordis.patch.yml](<cordis.patch.yml>) from [preset/agent.co
 
 ## Runtime options & honest boundaries
 
-In profile overrides, `j-space-runtime` (`@anonyjcy/dsh-j-space/runtime`) accepts:
+Use the profile override `j-space-settings` (`@anonyjcy/dsh-j-space/settings`). Inspect its native schema by package name with `cordis_inspect` → `Config.listConfigs`. Only Native consumes these settings. Disabling the runtime preserves history and DSH's `/goal`. Existing preset-local overrides take priority except for the master switch.
+
+To use `/goal` without recognizing mode tags:
+
+```yaml
+- id: j-space-settings
+  config:
+    modeTags: false
+    continuousMode: standard
+    goalGuidance: true
+```
 
 | Option | Default | Description |
 | --- | --- | --- |
 | `enabled` | `true` | Enable Native runtime hooks and `jspace_*` tools |
+| `goalGuidance` | `true` | Add review guidance in the first automatic round without controlling DSH Goal itself |
+| `modeTags` | `true` | Interpret bilingual mode tags. When off, tags are plain text and the default mode still applies. |
+| `continuousMode` | `standard` | Native default for new requests: `standard`, `auto`, or `continuous`. |
 | `recovery` | `true` | Inject bounded task snapshots on resume or completed compaction |
 | `snapshotChars` | `2000` | Maximum recovery snapshot length (`512`–`8000` chars) |
 | `strictReview` | `true` | Require a successful parent test receipt after child completion for `accepted` |
 | `executionGuidance` | `true` | Batch independent lookups, read targeted slices, reuse visible evidence, and verify requested outcomes. Disabling this guidance leaves tools and review requirements intact. |
+
+**Continuous mode:** Use the built-in `/goal Fix imports and run regression tests`. On the first automatic round of each native goal, Native adds one reminder to verify requested outcomes, checkpoint verified milestones and seek independent read-only review for high-impact or disputed work. This does not override the command, force delegation or grant an `accepted` verdict.
+
+Alternatively, override the default for one request with a leading tag followed by whitespace.
+
+| Example | Behavior |
+| --- | --- |
+| `[standard] Explain this code` | No extra mode prompt or plugin-created goal. DSH's normal Goal behavior remains available. The tag is optional by default. |
+| `[auto] Diagnose failing tests and fix if necessary` | The model decides whether to use `create_goal` for multi-turn work. |
+| `[continuous] Fix imports and run regression tests` | The plugin creates a native Goal. DSH continues at idle until complete, paused or blocked. |
+
+Chinese aliases: `[标准]`, `[自动]`, `[持续]`. Inspect with `/goal`; use `/goal pause`, `/goal resume` or `/goal clear` to manage the goal. Tags never replace or rearm unfinished goals. Native round limits and session reactivation rules apply. No additional continuous-mode plugin is needed.
 
 The guidance adds a small fixed input cost. It neither forces parallel execution nor replaces DSH tools. Repeated `jspace_status` calls in a turn can return `unchangedSinceSeq` after revalidation if the full reply remains visible. Pass `full: true` for full status. Compact checkpoint and review replies omit hashes; session metadata retains the full evidence.
 
@@ -133,9 +158,9 @@ We sampled 8 medium-difficulty problems from [Aider-AI/polyglot-benchmark](https
 ## More guides & maintenance
 
 <details>
-<summary>Upgrading from 1.x to 2.0 and rollback</summary>
+<summary>Upgrading from 1.x to 2.x and rollback</summary>
 
-1. **Upgrade**: Run `dsh plugin --profile web add @anonyjcy/dsh-j-space@2.0.1` in the same profile and restart DSH Web.
+1. **Upgrade**: Run `dsh plugin --profile web add @anonyjcy/dsh-j-space@2.1.0` in the same profile and restart DSH Web.
 2. **Preset IDs & existing ledgers**: `j-space` now maps to **J-Space Native**. Existing `.jspace/control.json` files are **not** auto-migrated; finish in-progress Classic tasks under **J-Space Classic** (`j-space-classic`).
 3. **Custom overrides**: If you override `preset-j-space`'s `config.plugins`, update `skill-filesystem` to `native/skills` and include `{ id: 'j-space-runtime', name: '@anonyjcy/dsh-j-space/runtime', config: {} }`.
 4. **Rollback to 1.3.1**: Run `dsh plugin --profile web add @anonyjcy/dsh-j-space@1.3.1` and restart DSH Web. Existing `.jspace/` records remain intact.
@@ -175,13 +200,13 @@ pnpm run test:lossless
 pnpm run test:upstream
 ```
 
-Against an isolated DSH `0.3.0-rc.2` installation (`node_modules` directory), run the host-compatibility, real Agent-loop (`/compact`, cold resume, dual-session isolation), and tarball install smoke suites:
+Against an isolated DSH `0.3.0-rc.4` installation (`node_modules` directory), run the host-compatibility, real Agent-loop (`/goal`, settings overrides, `/compact`, cold resume, dual-session isolation), and tarball install smoke suites:
 
 ```bash
-npm run test:host -- /path/to/isolated-host/node_modules 0.3.0-rc.2
+npm run test:host -- /path/to/isolated-host/node_modules 0.3.0-rc.4
 npm run test:native-host -- /path/to/isolated-host/node_modules
 npm pack
-npm run test:install -- /path/to/isolated-host/node_modules /absolute/anonyjcy-dsh-j-space-2.0.1.tgz 0.3.0-rc.2
+npm run test:install -- /path/to/isolated-host/node_modules /absolute/anonyjcy-dsh-j-space-2.1.0.tgz 0.3.0-rc.4
 ```
 
 </details>

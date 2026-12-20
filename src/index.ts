@@ -1,5 +1,5 @@
 /**
- * Standalone plugin for DeepSeek Harness that integrates J-Space Cognition Suite SV1 as an Agent Preset.
+ * Compatibility API for standalone SV1 installations. DSH bundles use the preset patch.
  * @module @anonyjcy/dsh-j-space
  */
 
@@ -30,8 +30,7 @@ export interface Config {
 
 /**
  * Apply the J-Space plugin to a Cordis Context.
- * Deploys the legacy preset files if missing; DSH 0.2.1 registration is
- * handled separately by the package's bundle patch.
+ * Deploys legacy preset files if missing; never registers a second Native runtime.
  * @param ctx - Cordis context.
  * @param config - plugin configuration.
  */
@@ -39,8 +38,6 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
   const autoDeploy = config.autoDeploy ?? true
   if (!autoDeploy) return
 
-  // Cordis awaits async plugin application, including mounts in an active host.
-  // It does not emit the old `ready` event in Cordis 4.
   try {
     const installed = await isJSpacePresetInstalled()
     if (!installed) {

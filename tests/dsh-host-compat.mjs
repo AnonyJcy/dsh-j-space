@@ -24,7 +24,10 @@ const basePatch = parse(join(host('dsh-base'), 'cordis.patch.yml'))
 const webPatch = parse(join(host('dsh-web-app'), 'cordis.patch.yml'))
 const warnings = []
 const warn = (...args) => warnings.push(args)
-const presets = jspacePatch[0].insert
+const presets = jspacePatch[0].insert.filter(row => row.name === '@deepseek-ai/dsh-agent-preset')
+assert.deepEqual(jspacePatch[0].insert.filter(row => !presets.includes(row)), [
+  { id: 'j-space-settings', name: '@anonyjcy/dsh-j-space/settings', config: {} },
+])
 assert.deepEqual(presets.map(row => row.config.id), ['j-space', 'j-space-classic'])
 const bundleSkillExpression = "process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(new URL('package.json', baseUrl)).resolve('@anonyjcy/dsh-j-space/package.json')), 'preset/skills')"
 const flatten = entries => entries.flatMap(entry => [entry, ...(entry.group ? flatten(entry.config ?? []) : [])])

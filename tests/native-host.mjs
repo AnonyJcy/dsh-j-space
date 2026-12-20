@@ -39,7 +39,7 @@ try {
     symlinkSync(bundle, link, 'junction')
   }
   const ids = [randomUUID(), randomUUID()]
-  for (const phase of ['create', 'resume']) {
+  for (const phase of baseline ? ['create', 'resume'] : ['create', 'resume', 'settings', 'disabled']) {
     if (phase === 'resume') writeFileSync(join(workspace, 'source.txt'), 'changed while host was stopped\n')
     // Restart the entire host, not just a handle. No JS singleton can carry the checkpoint over.
     const proc = spawnSync(process.execPath, [worker, modules, baseline ? '--baseline' : bundle, phase, ...ids], {
@@ -50,7 +50,7 @@ try {
   }
   console.log(JSON.stringify({ ok: true, suite: baseline ? 'Standard fixture only' : 'J-Space Native',
     real: ['Agent loop', 'tool dispatch', 'manual /compact', 'two sessions', 'cold resume'],
-    nativeChecks: baseline ? [] : ['preset scope', 'checkpoint', 'review', 'recovery', 'stale evidence'],
+    nativeChecks: baseline ? [] : ['preset scope', 'checkpoint', 'review', 'recovery', 'stale evidence', 'mode selection', 'paused goal', 'native goal round', 'settings overrides', 'runtime off'],
     simulated: ['model responses', 'compaction summary'], profile: 'disposable' }))
 } finally {
   rmSync(root, { force: true, recursive: true })

@@ -65,6 +65,23 @@ for (const resource of ['icon', 'locale/en.json', 'locale/zh.json']) {
   assert.equal(fromProfile.resolve(`${packageName}/runtime/${resource}`), fromProfile.resolve(`${packageName}/${resource}`))
 }
 const importHost = name => import(pathToFileURL(hostRequire.resolve(name)))
+const packageRoot = dirname(fromProfile.resolve(`${packageName}/package.json`))
+const { Config } = await import(pathToFileURL(fromProfile.resolve(`${packageName}/settings`)))
+const bootApi = await importHost('@deepseek-ai/dsh-app-boot')
+assert(bootApi.isNativeConfigSchema(Config), 'Settings must use a host-projectable schema')
+const projection = (await bootApi.createConfigProjector())(Config, 'j-space-settings')
+assert.equal(projection.schema.anyOf[0].properties.goalGuidance.default, true)
+assert.equal(projection.schema.anyOf[0].properties.continuousMode.default, 'standard')
+for (const lang of ['zh', 'en']) {
+  const { meta } = fromProfile(`${packageName}/locale/${lang}.json`)
+  assert.equal(meta.title, 'J-Space')
+  assert(meta.description.includes('/goal'))
+  assert(fromProfile(`${packageName}/settings/locale/${lang}.json`).meta.title)
+  assert.equal(fromProfile.resolve(`${packageName}/settings/icon`), fromProfile.resolve(`${packageName}/icon`))
+  const doc = join(packageRoot, meta.detail)
+  assert.match(readFileSync(doc, 'utf8').trim(), /^!\[[^\n]+\]\(progress\.svg\)$/)
+  assert.match(readFileSync(join(dirname(doc), 'progress.svg'), 'utf8'), /viewBox="0 0 640 300"/)
+}
 const { parseEntryYaml: parse } = await importHost('@deepseek-ai/cordis-plugin-include')
 const flatten = entries => entries.flatMap(entry => [entry, ...(entry.group ? flatten(entry.config ?? []) : [])])
 const delegationRows = ['tool-subagent-control', 'tool-subagent', 'tool-subagent-fork']
@@ -91,7 +108,6 @@ for (const presetId of presets) {
   }
 }
 
-const bootApi = await importHost('@deepseek-ai/dsh-app-boot')
 async function runtime() {
   const installAnchor = hostPackage
   const profile = bootApi.loadProfile('jspace-smoke', 'web', installAnchor)

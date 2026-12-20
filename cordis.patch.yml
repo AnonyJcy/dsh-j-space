@@ -5,7 +5,7 @@
       config:
         id: j-space
         name: J-Space Native
-        description: 精简技能与 DSH 原生运行时，支持任务恢复、证据追踪和复核。
+        description: 用 /goal 推进长任务，压缩后恢复进度，复验文件与测试记录。无需 Python。
         order: 5
         plugins:
           - id: persona
@@ -273,3 +273,6 @@
           - id: tool-plugin-market
             name: "@deepseek-ai/dsh-plugin-market/tools"
             disabled: true
+    - id: j-space-settings
+      name: "@anonyjcy/dsh-j-space/settings"
+      config: {}

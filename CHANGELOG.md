@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.1.0 — 2026-12-20
+
+- Expose Native settings through a host-level Schemastery entry, add independent Goal guidance and tag switches, and verify rc.2 and rc.4.
+- Refresh J-Space plugin metadata, bilingual detail assets and Native tool cards. Keep the existing receipt format and Classic workflow.
+- Add one evidence, milestone and review reminder on the first automatic round of each native Goal, including the built-in `/goal` command.
+- Add opt-in Auto and Continuous modes to J-Space Native using the DSH Goal driver, with bilingual per-request tags and Standard as the default. Classic is unchanged.
+
 ## 2.0.1 — 2026-12-19
 
 - Add optional `executionGuidance` runtime option (default `true`) injecting a short preset section (`j-space:execution`) for batching independent lookups, targeted reads, reusing visible evidence, and stopping once requested outcomes pass.

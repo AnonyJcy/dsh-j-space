@@ -89,6 +89,24 @@ describe('Native tools, evidence and participant validation', () => {
     while (temps.length) rmSync(temps.pop()!, { recursive: true, force: true })
   })
 
+  it('presents committed receipts without exposing hashes or claiming pending acceptance', async () => {
+    const { ctx, registered } = mockCtx(tempDir())
+    const agent = makeAgent('root')
+    registerNativeTools(ctx, () => createState(agent.id), { strictReview: true })
+    const checkpoint = registered.get('jspace_checkpoint')!
+    const review = registered.get('jspace_review')!
+    expect(registered.get('jspace_status')!.presentCall?.({})).toMatchObject({ kind: 'read' })
+    expect(review.presentCall?.({ verdict: 'accepted' })?.title).not.toContain('通过')
+    const meta = JSON.parse(JSON.stringify(await checkpoint.execute({ summary: 'Tested', next: 'Verify' }, makeExec(agent))))
+    const result = { content: [], isError: false, meta }
+    const shown = checkpoint.presentResult?.({}, result)
+    expect(shown?.title).toContain('检查点')
+    expect(JSON.stringify(shown)).not.toContain(meta.jspace.id)
+    expect(review.presentResult?.({}, result)).toBeUndefined()
+    expect(checkpoint.presentResult?.({}, { ...result, isError: true })).toBeUndefined()
+    expect(checkpoint.presentResult?.({}, { ...result, meta: {} })).toBeUndefined()
+  })
+
   it('hashes local evidence safely, rejects symlinks/traversal, and detects staleness', async () => {
     const dir = tempDir()
     mkdirSync(join(dir, 'src'))

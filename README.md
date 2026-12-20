@@ -6,13 +6,13 @@
 
 **简体中文** | [English](<README.en.md>)
 
-> **一句话介绍**：DeepSeek Harness (DSH) 的 J-Space 2.0 双预设插件——**J-Space Native** 直接接入 DSH 会话日志、上下文压缩恢复、文件指纹复验与子智能体复核；**J-Space Classic** 完整保留上游 SV1 协议与 Python 控制器。
+> **J-Space** 为 DeepSeek Harness (DSH) 提供两个预设。**J-Space Native** 增强官方 `/goal`，支持上下文压缩恢复、文件指纹复验与子智能体复核；**J-Space Classic** 保留上游 SV1 协议与 Python 控制器。
 
 ---
 
-## 2.0 双预设架构
+## 双预设架构
 
-2.0 在同一份官方工具基线上提供两个预设，各自指向独立的技能目录，不修改 DSH 核心，也不影响 `standard` 等其他预设：
+两个预设共享官方工具基线，各自指向独立的技能目录，不修改 DSH 核心，也不影响 `standard` 等其他预设：
 
 | 预设 ID | 菜单名称 | 运行方式 | 技能与模块 | 适用场景 |
 | --- | --- | --- | --- | --- |
@@ -21,7 +21,7 @@
 
 ### J-Space Native 核心能力
 
-- **按风险分级，轻任务零开销**：`low` 档直接回答；`medium` 档做局部验证；`high` 档用检查点维持跨步/跨压缩连续性；`xhigh` 档要求针对性检验与独立复核。
+- **按风险分级**：`low` 档直接回答；`medium` 档做局部验证；`high` 档用检查点维持跨步/跨压缩连续性；`xhigh` 档要求针对性检验与独立复核。
 - **会话级状态隔离与投影**：通过 DSH `sessionProjections`（`j-space.native.v2`）从已提交日志增量折叠，按 `sessionId`、任务版本、`goal/change` 与分叉边界（`inheritedEventCount`）隔离状态，默认不在仓库生成 `.jspace/` 账本。
 - **自动恢复快照**：在冷重启恢复（`resume`）或确认成功的压缩周期（`compaction/start` → `compaction/summary` → 替换 `user/message` → 无错误 `compaction/end`）后，向下一有效步骤注入有界快照（默认上限 `2000` 字符），且按恢复世代去重；失败压缩、仅裁剪或已关闭任务不会触发恢复。
 - **三个原生工具与分层验收状态**：
@@ -33,16 +33,16 @@
 
 ## 3 步上手
 
-**环境要求**：DSH `0.3.0-rc.2`（Cordis `4.2.1`）、Node.js `^24.22.3 || >=26.13.1`。使用 **J-Space Native** 不再需要 Python；仅运行 **J-Space Classic** 控制器或上游完整性脚本需要 Python `3.10+`。
+**环境要求**：推荐 DSH `0.3.0-rc.4`，保留 `0.3.0-rc.2` 兼容测试（Cordis `4.2.1`）、Node.js `^24.22.3 || >=26.13.1`。使用 **J-Space Native** 不再需要 Python；仅运行 **J-Space Classic** 控制器或上游完整性脚本需要 Python `3.10+`。
 
 **1. 安装插件到 DSH**
 
 ```bash
 # 如已安装对应版本 DSH 可跳过第一行
-npm install -g @deepseek-ai/dsh@0.3.0-rc.2
+npm install -g @deepseek-ai/dsh@0.3.0-rc.4
 
 # 若使用自定义 profile，把 web 替换为你的 profile 名
-dsh plugin --profile web add @anonyjcy/dsh-j-space@2.0.1
+dsh plugin --profile web add @anonyjcy/dsh-j-space@2.1.0
 ```
 
 **2. 重启 DSH Web**
@@ -74,15 +74,40 @@ dsh plugin --profile web add "$PWD"
 
 ## 运行时配置与 DSH 适配边界
 
-可在 profile 的插件配置覆盖中为 `j-space-runtime`（`@anonyjcy/dsh-j-space/runtime`）调整以下选项：
+在 profile 的插件配置覆盖中设置 `j-space-settings`（`@anonyjcy/dsh-j-space/settings`）。可通过 `cordis_inspect` → `Config.listConfigs` 按包名查看原生配置结构。仅 Native 读取这些设置；关闭运行时不会删除历史记录，也不影响官方 `/goal`。已有预设内部的局部设置仍可覆盖默认值，但不能绕过总开关。
+
+例如只用官方 `/goal`，不识别消息前缀：
+
+```yaml
+- id: j-space-settings
+  config:
+    modeTags: false
+    continuousMode: standard
+    goalGuidance: true
+```
 
 | 配置项 | 默认值 | 说明 |
 | --- | --- | --- |
 | `enabled` | `true` | 是否启用 Native 运行时钩子与工具 |
+| `goalGuidance` | `true` | 原生 Goal 首个自动回合的验收指引，不控制 Goal 本身 |
+| `modeTags` | `true` | 识别下方中英文前缀。关闭时按普通文本处理，默认模式仍生效 |
+| `continuousMode` | `standard` | 新任务的默认模式：`standard`、`auto` 或 `continuous`。仅影响 Native。 |
 | `recovery` | `true` | 是否在恢复会话或成功压缩后注入任务快照 |
 | `snapshotChars` | `2000` | 恢复快照字符上限（`512`–`8000`） |
 | `strictReview` | `true` | 是否要求 `accepted` 复核绑定子运行结束后的父会话测试成功回执 |
 | `executionGuidance` | `true` | Native 执行指引：合并独立查询、按需读取、复用证据、避免重复探索与无效重试；关闭不影响工具或复核规则 |
+
+**持续模式**：直接使用官方 `/goal 修复导入流程并运行回归测试`。Native 仅在每个原生目标的首个自动续跑回合加入一次验收指引：逐项核对证据、保存已验证的里程碑，高影响或有争议的工作请求独立只读复核。此指引不强制派生子智能体，不自动签发 `accepted`，不替换官方命令。
+
+也可以用以下前缀单次覆盖配置。前缀与任务之间留空格或换行。
+
+| 示例 | 行为 |
+| --- | --- |
+| `[标准] 解释这段代码` | 不追加模式提示，不主动创建目标；保留 DSH 自带的 Goal 行为。默认可省略前缀。 |
+| `[自动] 检查测试失败原因，必要时修复` | 由模型决定任务是否需要通过 `create_goal` 续跑。 |
+| `[持续] 修复导入流程并运行回归测试` | 插件自动创建原生 Goal，由 DSH 在空闲时续跑，直到完成、暂停或阻塞。 |
+
+也支持 `[standard]`、`[auto]`、`[continuous]`。用 `/goal` 查看状态，`/goal pause` 暂停，`/goal resume` 继续，`/goal clear` 清除。前缀不替换或恢复未完成的目标。轮次上限沿用宿主配置；恢复会话后遵守原生重新激活规则。不需要另装持续模式插件。
 
 执行指引会增加少量固定输入，不会强制并行或替换 DSH 工具。同轮重复查询 `jspace_status` 时，若复验结果一致且完整回执仍在当前上下文中，可返回 `unchangedSinceSeq`；传入 `full: true` 可取完整状态。检查点与复核的简短回复不含文件指纹，完整证据仍保存在会话元数据中。
 
@@ -133,9 +158,9 @@ dsh plugin --profile web add "$PWD"
 ## 更多文档与维护指南
 
 <details>
-<summary>从 1.x 升级到 2.0 及回退方式</summary>
+<summary>从 1.x 升级到 2.x 及回退方式</summary>
 
-1. **升级**：在原 profile 执行 `dsh plugin --profile web add @anonyjcy/dsh-j-space@2.0.1` 并重启 DSH Web。
+1. **升级**：在原 profile 执行 `dsh plugin --profile web add @anonyjcy/dsh-j-space@2.1.0` 并重启 DSH Web。
 2. **预设切换与旧任务**：`1.x` 的 `j-space` 在 `2.0.0` 升级为 **J-Space Native**，不会自动改写或迁移已有 `.jspace/control.json`。如果仓库里有正在进行中的旧任务，请先在 **J-Space Classic**（`j-space-classic`）会话中继续完成。
 3. **自定义覆盖检查**：若你在 profile 中覆盖了 `preset-j-space` 的 `config.plugins`，请同步更新 `skill-filesystem` 指向 `native/skills`，并保留 `{ id: 'j-space-runtime', name: '@anonyjcy/dsh-j-space/runtime', config: {} }`。
 4. **回退到 1.3.1**：执行 `dsh plugin --profile web add @anonyjcy/dsh-j-space@1.3.1` 并重启 DSH Web，已有 `.jspace/` 记录可继续保留使用。
@@ -175,13 +200,13 @@ pnpm run test:lossless
 pnpm run test:upstream
 ```
 
-配合隔离安装的官方 DSH `0.3.0-rc.2` 宿主（`node_modules` 目录），可运行预设兼容、真实 Agent loop（含 `/compact`、冷重启恢复、跨会话隔离）与 tarball 安装冒烟测试：
+配合隔离安装的官方 DSH `0.3.0-rc.4` 宿主（`node_modules` 目录），可运行预设兼容、真实 Agent loop（含 `/goal`、开关覆盖、`/compact`、冷重启恢复、跨会话隔离）与 tarball 安装冒烟测试：
 
 ```bash
-npm run test:host -- /path/to/isolated-host/node_modules 0.3.0-rc.2
+npm run test:host -- /path/to/isolated-host/node_modules 0.3.0-rc.4
 npm run test:native-host -- /path/to/isolated-host/node_modules
 npm pack
-npm run test:install -- /path/to/isolated-host/node_modules /absolute/anonyjcy-dsh-j-space-2.0.1.tgz 0.3.0-rc.2
+npm run test:install -- /path/to/isolated-host/node_modules /absolute/anonyjcy-dsh-j-space-2.1.0.tgz 0.3.0-rc.4
 ```
 
 </details>

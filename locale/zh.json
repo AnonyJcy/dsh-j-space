@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "J-Space 2.0",
-    "description": "Native 预设接入 DSH 会话、压缩恢复与证据复核；Classic 保留上游 SV1 协议。",
-    "detail": "README.md"
+    "title": "J-Space",
+    "description": "在会话预设中选择 J-Space Native，用 /goal 启动长任务。压缩后恢复进度，用本地文件指纹和测试记录复核交付。独立复核可能额外调用模型。关闭 Native 运行时会停用专属工具、指引与快照，不会清除原生目标。需沿用 Python 工作流时选择 J-Space Classic。",
+    "detail": "docs/detail/DETAIL.zh.md"
   }
 }

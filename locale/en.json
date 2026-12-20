@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "J-Space 2.0",
-    "description": "Native connects task recovery and evidence review to DSH sessions. Classic preserves the upstream SV1 protocol.",
-    "detail": "README.en.md"
+    "title": "J-Space",
+    "description": "Select J-Space Native in the session preset picker. Start long tasks with /goal, recover progress after compaction and verify work against local file fingerprints and test results. Independent reviews may use extra model calls. Disabling the Native runtime removes its tools, guidance and snapshots without clearing DSH goals. Select J-Space Classic for the Python workflow.",
+    "detail": "docs/detail/DETAIL.md"
   }
 }
