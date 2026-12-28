@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Target DSH `0.4.0-rc.1` and Cordis `4.3.0`. Update `engines.dsh` and dev dependencies; 0.3.x is no longer supported.
+- Follow the DSH 0.4 standard preset: add `progress-updates`, drop the removed Workflow/Ralph rows and the `delegation` group, and keep the standard scoped subagent tools as direct rows.
+- Declare `MessageSourceMap` on `@deepseek-ai/dsh-llm/types` instead of the package root.
+- Update host compatibility tests: DSH 0.4 compaction quotes recent dialogue inside the checkpoint by default (`retainTail: false`), so the source message is verified as replaced rather than absent from the quoted text. Normalize temp paths on macOS.
+
 ## 2.1.0 — 2026-12-20
 
 - Expose Native settings through a host-level Schemastery entry, add independent Goal guidance and tag switches, and verify rc.2 and rc.4.

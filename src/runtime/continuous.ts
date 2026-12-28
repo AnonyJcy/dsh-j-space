@@ -7,7 +7,7 @@ import type { Settings } from './settings.ts'
 
 type Mode = Settings['continuousMode']
 
-declare module '@deepseek-ai/dsh-llm' {
+declare module '@deepseek-ai/dsh-llm/types' {
   interface MessageSourceMap {
     'j-space-mode': { kind: 'j-space-mode' }
   }

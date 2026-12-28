@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join, resolve, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -49,7 +49,7 @@ function skillDirectory(entries: Entry[], baseUrl: URL) {
   return resolve(Function('process', 'baseUrl', `return ${expression}`)(process, baseUrl))
 }
 
-describe('DSH 0.3.0 J-Space preset composition', () => {
+describe('DSH 0.4.0 J-Space preset composition', () => {
   it('declares Native and Classic once, using separate packaged skill roots', () => {
     expect(manifest.version).toMatch(/^\d+\.\d+\.\d+/)
     expect(bundle).toHaveLength(1)
@@ -70,7 +70,7 @@ describe('DSH 0.3.0 J-Space preset composition', () => {
   })
 
   it('resolves installed skills from a distinct native profile, including URL-special path characters', () => {
-    const profile = mkdtempSync(join(tmpdir(), 'j-space profile # '))
+    const profile = realpathSync(mkdtempSync(join(tmpdir(), 'j-space profile # ')))
     try {
       const installed = join(profile, 'node_modules', '@anonyjcy', 'dsh-j-space')
       for (const dir of ['native', 'preset']) mkdirSync(join(installed, dir, 'skills'), { recursive: true })
@@ -81,7 +81,7 @@ describe('DSH 0.3.0 J-Space preset composition', () => {
       expect(skillDirectory(classic, pathToFileURL(profile + sep))).toBe(join(installed, 'preset', 'skills'))
       expect(skillDirectory(plugins, pathToFileURL(profile + sep))).not.toBe(join(profile, 'preset', 'skills'))
     } finally {
-      expect(dirname(resolve(profile))).toBe(resolve(tmpdir()))
+      expect(dirname(resolve(profile))).toBe(realpathSync(tmpdir()))
       expect(basename(profile).startsWith('j-space profile # ')).toBe(true)
       rmSync(profile, { recursive: true, force: true })
     }
@@ -111,20 +111,15 @@ describe('DSH 0.3.0 J-Space preset composition', () => {
     }
   })
 
-  it('uses standard DSH subagent tools and an isolated workflow engine', () => {
-    const workflow = row('delegation')
-    expect(workflow.group).toBe(true)
-    expect(workflow.isolate).toEqual({ workflowEngine: true })
-    expect(workflow.config.map((entry: Entry) => entry.id)).toEqual([
-      'tool-subagent-control', 'tool-subagent', 'tool-subagent-fork', 'workflow-ptc', 'tool-workflow',
-    ])
+  it('uses standard DSH subagent tools, progress updates, and no removed Workflow layer', () => {
+    expect(row('progress-updates').name).toBe('@deepseek-ai/dsh-progress-updates')
+    expect(flatten(plugins).some(entry => entry.id === 'delegation' || /workflow|ralph/.test(entry.id))).toBe(false)
+    expect(flatten(plugins).some(entry => /workflow|ralph/.test(entry.name))).toBe(false)
     expect(row('tool-subagent-control')).toMatchObject({
       name: '@deepseek-ai/dsh-tool-subagent-control', config: { interrupt: false },
     })
     expect(row('tool-subagent').config).toEqual({ provider: 'spawn', toolName: 'subagent', modelSelection: true, modelDiscovery: true })
     expect(row('tool-subagent-fork').config).toEqual({ provider: 'fork', toolName: 'subagent_fork' })
-    expect(row('workflow-ptc').config).toEqual({ provider: 'spawn' })
-    expect(row('tool-workflow').name).toBe('@deepseek-ai/dsh-tool-workflow')
   })
 
   it('adds time context and scheduling while preserving standard tool defaults', () => {

@@ -1,11 +1,11 @@
 import type { ProjectionDefinition } from '@deepseek-ai/dsh-session-projection'
 import type {} from '@deepseek-ai/dsh-agent-preset-registry'
-import type {} from '@deepseek-ai/dsh-llm'
+import type {} from '@deepseek-ai/dsh-llm/types'
 import { z } from 'zod'
 import { createState, reduceEvent, stateSchema } from './state.ts'
 
 // This is an attribution on DSH's ordinary inbox messages, not a new log event.
-declare module '@deepseek-ai/dsh-llm' {
+declare module '@deepseek-ai/dsh-llm/types' {
   interface MessageSourceMap {
     'j-space-recovery': { kind: 'j-space-recovery'; sessionId: string; key: string }
   }

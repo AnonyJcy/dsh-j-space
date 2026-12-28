@@ -33,13 +33,13 @@
 
 ## 3 步上手
 
-**环境要求**：推荐 DSH `0.3.0-rc.4`，保留 `0.3.0-rc.2` 兼容测试（Cordis `4.2.1`）、Node.js `^24.22.3 || >=26.13.1`。使用 **J-Space Native** 不再需要 Python；仅运行 **J-Space Classic** 控制器或上游完整性脚本需要 Python `3.10+`。
+**环境要求**：DSH `0.4.0-rc.1`（Cordis `4.3.0`）、Node.js `^24.22.3 || >=26.13.1`。0.4 起 DSH 移除了 Workflow/Ralph 工具层并新增 `progress-updates`；本版本跟随 0.4 的标准预设，不再支持 0.3.x。**J-Space Native** 不再需要 Python；仅运行 **J-Space Classic** 控制器或上游完整性脚本需要 Python `3.10+`。
 
 **1. 安装插件到 DSH**
 
 ```bash
 # 如已安装对应版本 DSH 可跳过第一行
-npm install -g @deepseek-ai/dsh@0.3.0-rc.4
+npm install -g @deepseek-ai/dsh@0.4.0-rc.1
 
 # 若使用自定义 profile，把 web 替换为你的 profile 名
 dsh plugin --profile web add @anonyjcy/dsh-j-space@2.1.0
@@ -113,7 +113,7 @@ dsh plugin --profile web add "$PWD"
 
 - **模型、工具、团队与权限**：沿用 DSH 现有配置。两个预设均保留 `dsh-doc`、`dsh-upgrade-plugin`、`apply_patch`、`cordis_inspect` 与标准子智能体/团队工具；Team 开关仍由根会话控制。
 - **可核验边界（按实测与源码声明）**：
-  - 在 DSH `0.3.0-rc.2` 中，日志里 `tool/result` 仅保存渲染文本；Native 仅依据运行时 `tools/result` 实测退出码或 DSH `job/settled` 账本判定测试成功。冷重启后，未由后台作业记录的早期 Shell 结果会保守降级为 `unknown`（`tested: false`），依赖它的旧检查点/复核会标为过期直到重新验证。
+  - 在 DSH `0.4.0-rc.1` 中，日志里 `tool/result` 仅保存渲染文本；Native 仅依据运行时 `tools/result` 实测退出码或 DSH `job/settled` 账本判定测试成功。冷重启后，未由后台作业记录的早期 Shell 结果会保守降级为 `unknown`（`tested: false`），依赖它的旧检查点/复核会标为过期直到重新验证。
   - 文件证据仅支持本地工作区，不支持跨工作树或远端主机；工作区变更、文件缺失、符号链接或内容修改都会使相关证据失效。
   - `agent/turn-stopping` 仅记录回合失败调用诊断，不拦截已经流式输出的普通对话文本。
   - 压缩归档仍只用于 Classic 上游完整性校验与无损还原；本仓库不将未实测的跨模型基准收益当作通用结论（单模型抽样见下方实测参考，设计审计记录见 [docs/J-SPACE-AUDIT.zh-CN.md](<docs/J-SPACE-AUDIT.zh-CN.md>)）。
@@ -200,13 +200,13 @@ pnpm run test:lossless
 pnpm run test:upstream
 ```
 
-配合隔离安装的官方 DSH `0.3.0-rc.4` 宿主（`node_modules` 目录），可运行预设兼容、真实 Agent loop（含 `/goal`、开关覆盖、`/compact`、冷重启恢复、跨会话隔离）与 tarball 安装冒烟测试：
+配合隔离安装的官方 DSH `0.4.0-rc.1` 宿主（`node_modules` 目录），可运行预设兼容、真实 Agent loop（含 `/goal`、开关覆盖、`/compact`、冷重启恢复、跨会话隔离）与 tarball 安装冒烟测试：
 
 ```bash
-npm run test:host -- /path/to/isolated-host/node_modules 0.3.0-rc.4
+npm run test:host -- /path/to/isolated-host/node_modules 0.4.0-rc.1
 npm run test:native-host -- /path/to/isolated-host/node_modules
 npm pack
-npm run test:install -- /path/to/isolated-host/node_modules /absolute/anonyjcy-dsh-j-space-2.1.0.tgz 0.3.0-rc.4
+npm run test:install -- /path/to/isolated-host/node_modules /absolute/anonyjcy-dsh-j-space-2.1.0.tgz 0.4.0-rc.1
 ```
 
 </details>

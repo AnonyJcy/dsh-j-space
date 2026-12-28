@@ -102,7 +102,7 @@ for (const presetId of presets) {
   }
   // Core tools are present only once within this agent's standing composition;
   // other shipped presets are intentionally separate capabilities, not duplicates.
-  for (const id of ['tool-bash', 'tool-fs', 'tool-fs-search', 'tool-jobs', 'tool-skill', 'tool-workflow', 'tool-document', 'tool-cordis', ...delegationRows]) {
+  for (const id of ['tool-bash', 'tool-fs', 'tool-fs-search', 'tool-jobs', 'tool-skill', 'tool-document', 'tool-cordis', ...delegationRows]) {
     assert.equal(local.filter(row => row.id === id).length, 1, id)
     assert.equal(all.filter(row => row.id === id && !row.disabled).length, 0, `${id} must not also be host mounted`)
   }
@@ -184,7 +184,7 @@ async function checkPreset(ctx, presetId) {
           assert(!names.includes(name), name + ' must stay hidden before office skill activation')
         }
         assert.equal(new Set(names).size, names.length, 'Model tool catalog has no duplicate names')
-        for (const name of ['bash', 'read', 'glob', 'grep', 'skill', 'workflow', 'cordis_inspect', 'plugin_manager', 'apply_patch', ...delegationTools]) {
+        for (const name of ['bash', 'read', 'glob', 'grep', 'skill', 'cordis_inspect', 'plugin_manager', 'apply_patch', ...delegationTools]) {
           assert.equal(names.filter(tool => tool === name).length, 1, `Tool ${name} appears once with Team ${teamEnabled ? 'on' : 'off'}`)
         }
         for (const name of teamTools) assert.equal(names.includes(name), teamEnabled, `Team mode gates ${name}`)

@@ -35,7 +35,6 @@ const flatten = entries => entries.flatMap(entry => [entry, ...(entry.group ? fl
 const owned = ['persona', 'skill-filesystem']
 
 const officialPlugins = standardPatch[0].insert[0].config.plugins
-const officialDelegation = officialPlugins.find(entry => entry.id === 'delegation')
 const normalize = entries => flatten(entries).map(entry => {
   const result = structuredClone(entry)
   if (result.group) delete result.config
@@ -58,7 +57,7 @@ for (const preset of presets) {
   const runtime = { id: 'j-space-runtime', name: '@anonyjcy/dsh-j-space/runtime', config: {} }
   const shared = plugins.filter(row => row.id !== runtime.id)
   assert.deepEqual(normalize(shared), normalize(officialPlugins), `${id}: parity with the installed DSH standard preset`)
-  assert.deepEqual(plugins.find(entry => entry.id === 'delegation'), officialDelegation, 'Standard scoped delegation and workflow group')
+  assert(!flatten(plugins).some(entry => entry.id === 'delegation' || /workflow|ralph/.test(entry.id)), 'DSH 0.4 removed the Workflow/Ralph layer')
   const expected = structuredClone(legacy)
   expected.find(row => row.id === 'skill-filesystem').config.customSkillDirs = [
     { __jsExpr: native ? bundleSkillExpression.replace('preset/skills', 'native/skills') : bundleSkillExpression },

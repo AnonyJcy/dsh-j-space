@@ -33,13 +33,13 @@ Both presets build from the same DSH standard baseline, point to isolated skill 
 
 ## Quick start in 3 steps
 
-**Requirements**: Recommended DSH `0.3.0-rc.4`, also tested with `0.3.0-rc.2` (Cordis `4.2.1`) and Node.js `^24.22.3 || >=26.13.1`. **J-Space Native** does not require Python; Python `3.10+` is only needed for **J-Space Classic** (`control.py`) or upstream integrity scripts.
+**Requirements**: DSH `0.4.0-rc.1` (Cordis `4.3.0`) and Node.js `^24.22.3 || >=26.13.1`. DSH 0.4 removed the Workflow/Ralph tool layer and added `progress-updates`; this release follows the 0.4 standard preset and no longer supports 0.3.x. **J-Space Native** does not require Python; Python `3.10+` is only needed for **J-Space Classic** (`control.py`) or upstream integrity scripts.
 
 **1. Add the plugin to DSH**
 
 ```bash
 # Skip this if you already have the matching DSH version installed
-npm install -g @deepseek-ai/dsh@0.3.0-rc.4
+npm install -g @deepseek-ai/dsh@0.4.0-rc.1
 
 # Replace `web` with your profile name if you use a custom one
 dsh plugin --profile web add @anonyjcy/dsh-j-space@2.1.0
@@ -113,7 +113,7 @@ The guidance adds a small fixed input cost. It neither forces parallel execution
 
 - **Models, tools, Teams, and permissions**: Controlled by your existing DSH setup. Both presets retain `dsh-doc`, `dsh-upgrade-plugin`, `apply_patch`, `cordis_inspect`, and standard subagent/Team tools.
 - **Verified boundaries**:
-  - In DSH `0.3.0-rc.2`, persisted `tool/result` events store rendered text rather than raw shell DTOs; Native grants `tested` only from live `tools/result` execution outcomes or DSH `job/settled` records. After a cold process restart, un-jobbed shell results fall back to `unknown` (`tested: false`), marking dependent records stale until re-tested.
+  - In DSH `0.4.0-rc.1`, persisted `tool/result` events store rendered text rather than raw shell DTOs; Native grants `tested` only from live `tools/result` execution outcomes or DSH `job/settled` records. After a cold process restart, un-jobbed shell results fall back to `unknown` (`tested: false`), marking dependent records stale until re-tested.
   - File revalidation requires a local workspace (`fs` + `workingDirectory`), rejects symlinks and files over 1 MiB, and marks missing/modified/cross-worktree files stale.
   - `agent/turn-stopping` logs failed tool-call diagnostics at turn end; it does not intercept already-streamed assistant replies.
   - The packaged upstream archive remains strictly for Classic integrity verification and lossless restoration; this repository does not generalize unmeasured cross-model claims (see the single-model sample below and pre-2.0 audit notes in [docs/J-SPACE-AUDIT.zh-CN.md](<docs/J-SPACE-AUDIT.zh-CN.md>)).
@@ -200,13 +200,13 @@ pnpm run test:lossless
 pnpm run test:upstream
 ```
 
-Against an isolated DSH `0.3.0-rc.4` installation (`node_modules` directory), run the host-compatibility, real Agent-loop (`/goal`, settings overrides, `/compact`, cold resume, dual-session isolation), and tarball install smoke suites:
+Against an isolated DSH `0.4.0-rc.1` installation (`node_modules` directory), run the host-compatibility, real Agent-loop (`/goal`, settings overrides, `/compact`, cold resume, dual-session isolation), and tarball install smoke suites:
 
 ```bash
-npm run test:host -- /path/to/isolated-host/node_modules 0.3.0-rc.4
+npm run test:host -- /path/to/isolated-host/node_modules 0.4.0-rc.1
 npm run test:native-host -- /path/to/isolated-host/node_modules
 npm pack
-npm run test:install -- /path/to/isolated-host/node_modules /absolute/anonyjcy-dsh-j-space-2.1.0.tgz 0.3.0-rc.4
+npm run test:install -- /path/to/isolated-host/node_modules /absolute/anonyjcy-dsh-j-space-2.1.0.tgz 0.4.0-rc.1
 ```
 
 </details>

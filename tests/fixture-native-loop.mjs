@@ -1,7 +1,7 @@
 // Child of native-host.mjs. Run real Agent turns in an already isolated environment.
 import assert from 'node:assert/strict'
 import { createHash, randomUUID } from 'node:crypto'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -9,7 +9,7 @@ import { pathToFileURL } from 'node:url'
 const [modules, bundle, phase, idA, idB] = process.argv.slice(2)
 const workspace = process.cwd()
 const root = dirname(workspace)
-assert.equal(process.env.DSH_HOME, join(root, 'dsh'))
+assert.equal(realpathSync(process.env.DSH_HOME), realpathSync(join(root, 'dsh')))
 assert(['create', 'resume', 'settings', 'disabled'].includes(phase) && idA && idB && idA !== idB)
 const baseline = bundle === '--baseline'
 const preset = baseline ? 'standard' : 'j-space'
@@ -134,6 +134,7 @@ async function fixture(a, b) {
   assert(!(await turn(b, 'other')).request.messages.some(message => text(message).includes(summary)))
 }
 
+const payload = 'fixture payload '.repeat(800)
 const markerA = 'alpha-checkpoint-83751'
 const markerB = 'beta-checkpoint-21864'
 const nativeTools = ['jspace_checkpoint', 'jspace_review', 'jspace_status']
@@ -227,7 +228,7 @@ async function native(a, b) {
       catalog(clean.request, false)
       recovery(clean)
     }
-    const read = await turn(a, 'fixture payload '.repeat(800), 'read', { file_path: 'source.txt' })
+    const read = await turn(a, payload, 'read', { file_path: 'source.txt' })
     assert.match(text(read.result), /deterministic fixture source/)
     catalog(read.request, true)
     recovery(read)
@@ -264,7 +265,9 @@ async function native(a, b) {
   const snapshot = recovery(left, markerA)
   recovery(right, phase === 'resume' ? markerB : undefined)
   assert(left.request.messages.some(m => text(m).includes(summary)), 'Missing DSH summary on the replaced surface')
-  assert(!left.request.messages.some(m => text(m).includes('fixture payload')), 'Uncompressed source still visible')
+  // DSH 0.4 keeps a quoted excerpt of recent dialogue inside the checkpoint
+  // (retainTail defaults to false); the original standalone message must be replaced.
+  assert(!left.request.messages.some(m => m.role === 'user' && m.content.some(block => block.type === 'text' && block.text === payload)), 'Uncompressed source still visible')
   for (const [current, own, other] of [[left, markerA, markerB], [right, markerB, markerA]]) {
     const status = output(current)
     assert(JSON.stringify(status).includes(own), `No checkpoint for ${own}`)
