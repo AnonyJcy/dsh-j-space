@@ -49,7 +49,7 @@ function skillDirectory(entries: Entry[], baseUrl: URL) {
   return resolve(Function('process', 'baseUrl', `return ${expression}`)(process, baseUrl))
 }
 
-describe('DSH 0.3.0 J-Space preset composition', () => {
+describe('DSH 0.4.0 J-Space preset composition', () => {
   it('declares Native and Classic once, using separate packaged skill roots', () => {
     expect(manifest.version).toMatch(/^\d+\.\d+\.\d+/)
     expect(bundle).toHaveLength(1)
@@ -111,20 +111,19 @@ describe('DSH 0.3.0 J-Space preset composition', () => {
     }
   })
 
-  it('uses standard DSH subagent tools and an isolated workflow engine', () => {
-    const workflow = row('delegation')
-    expect(workflow.group).toBe(true)
-    expect(workflow.isolate).toEqual({ workflowEngine: true })
-    expect(workflow.config.map((entry: Entry) => entry.id)).toEqual([
-      'tool-subagent-control', 'tool-subagent', 'tool-subagent-fork', 'workflow-ptc', 'tool-workflow',
-    ])
+  it('matches the flat DSH 0.4 delegation and progress rows in both presets', () => {
+    for (const entries of [plugins, classic]) {
+      for (const id of ['progress-updates', 'tool-subagent-control', 'tool-subagent', 'tool-subagent-fork']) {
+        expect(entries.filter(entry => entry.id === id)).toHaveLength(1)
+      }
+      expect(flatten(entries).map(entry => entry.id)).not.toContain('delegation')
+      expect(flatten(entries).some(entry => /workflow-ptc|tool-workflow/.test(entry.name))).toBe(false)
+    }
     expect(row('tool-subagent-control')).toMatchObject({
       name: '@deepseek-ai/dsh-tool-subagent-control', config: { interrupt: false },
     })
     expect(row('tool-subagent').config).toEqual({ provider: 'spawn', toolName: 'subagent', modelSelection: true, modelDiscovery: true })
     expect(row('tool-subagent-fork').config).toEqual({ provider: 'fork', toolName: 'subagent_fork' })
-    expect(row('workflow-ptc').config).toEqual({ provider: 'spawn' })
-    expect(row('tool-workflow').name).toBe('@deepseek-ai/dsh-tool-workflow')
   })
 
   it('adds time context and scheduling while preserving standard tool defaults', () => {

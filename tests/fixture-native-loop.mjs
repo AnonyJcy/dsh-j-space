@@ -263,8 +263,14 @@ async function native(a, b) {
   ])
   const snapshot = recovery(left, markerA)
   recovery(right, phase === 'resume' ? markerB : undefined)
-  assert(left.request.messages.some(m => text(m).includes(summary)), 'Missing DSH summary on the replaced surface')
-  assert(!left.request.messages.some(m => text(m).includes('fixture payload')), 'Uncompressed source still visible')
+  // A DSH 0.4 checkpoint may quote the earlier dialogue. The original
+  // message must disappear, and the sole checkpoint must carry the summary.
+  const frames = left.request.messages.filter(m => m.source?.kind === 'compact-checkpoint')
+  assert.equal(frames.length, 1)
+  assert(frames[0].source.compactionId)
+  assert(text(frames[0]).includes(summary))
+  assert(!left.request.messages.some(m => m !== frames[0] && text(m).includes('fixture payload')))
+  assert(!text(frames[0]).includes('fixture payload '.repeat(800)), 'Full original payload survived compaction')
   for (const [current, own, other] of [[left, markerA, markerB], [right, markerB, markerA]]) {
     const status = output(current)
     assert(JSON.stringify(status).includes(own), `No checkpoint for ${own}`)

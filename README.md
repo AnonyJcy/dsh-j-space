@@ -8,6 +8,14 @@
 
 > **J-Space** 为 DeepSeek Harness (DSH) 提供两个预设。**J-Space Native** 增强官方 `/goal`，支持上下文压缩恢复、文件指纹复验与子智能体复核；**J-Space Classic** 保留上游 SV1 协议与 Python 控制器。
 
+## 在 DSH 0.4 上使用 J-Space
+
+**DSH `0.4.0-rc.1` 配合 J-Space `2.2.0` 使用。** 仍在使用 DSH 0.3 的用户请固定 `@anonyjcy/dsh-j-space@2.1.0`。下方基准测试保留原测试环境的数据。
+
+- Native 和 Classic 都沿用官方 Standard 的进度更新、子代理创建、分叉和控制工具。团队功能由宿主管理。旧版 `workflow` 工具已移除。
+- DSH 0.4 压缩时可以在摘要里引用近期对话。Native 按检查点来源、压缩编号和事件关联判断是否恢复任务，避免把引用内容当成新指令。
+- 从本地补丁版升级时，在原 Web profile 安装下方的发布包并重启。若自行覆盖了 `config.plugins`，先备份，再对照新版预设删除 `workflow-ptc` 和 `tool-workflow`。新建 Native 会话，用 `/goal` 开始任务，记录里程碑后执行 `/compact`，再让模型调用 `jspace_status` 核对进度。
+
 ---
 
 ## 双预设架构
@@ -33,16 +41,16 @@
 
 ## 3 步上手
 
-**环境要求**：推荐 DSH `0.3.0-rc.4`，保留 `0.3.0-rc.2` 兼容测试（Cordis `4.2.1`）、Node.js `^24.22.3 || >=26.13.1`。使用 **J-Space Native** 不再需要 Python；仅运行 **J-Space Classic** 控制器或上游完整性脚本需要 Python `3.10+`。
+**环境要求**　DSH `0.4.0-rc.1`、Cordis `4.3.0`、Node.js `^24.22.3 || >=26.13.1`。使用 **J-Space Native** 不再需要 Python；仅运行 **J-Space Classic** 控制器或上游完整性脚本需要 Python `3.10+`。
 
 **1. 安装插件到 DSH**
 
 ```bash
 # 如已安装对应版本 DSH 可跳过第一行
-npm install -g @deepseek-ai/dsh@0.3.0-rc.4
+npm install -g @deepseek-ai/dsh@0.4.0-rc.1
 
 # 若使用自定义 profile，把 web 替换为你的 profile 名
-dsh plugin --profile web add @anonyjcy/dsh-j-space@2.1.0
+dsh plugin --profile web add @anonyjcy/dsh-j-space@2.2.0
 ```
 
 **2. 重启 DSH Web**
@@ -160,10 +168,10 @@ dsh plugin --profile web add "$PWD"
 <details>
 <summary>从 1.x 升级到 2.x 及回退方式</summary>
 
-1. **升级**：在原 profile 执行 `dsh plugin --profile web add @anonyjcy/dsh-j-space@2.1.0` 并重启 DSH Web。
+1. **升级**：在原 profile 执行 `dsh plugin --profile web add @anonyjcy/dsh-j-space@2.2.0` 并重启 DSH Web。
 2. **预设切换与旧任务**：`1.x` 的 `j-space` 在 `2.0.0` 升级为 **J-Space Native**，不会自动改写或迁移已有 `.jspace/control.json`。如果仓库里有正在进行中的旧任务，请先在 **J-Space Classic**（`j-space-classic`）会话中继续完成。
 3. **自定义覆盖检查**：若你在 profile 中覆盖了 `preset-j-space` 的 `config.plugins`，请同步更新 `skill-filesystem` 指向 `native/skills`，并保留 `{ id: 'j-space-runtime', name: '@anonyjcy/dsh-j-space/runtime', config: {} }`。
-4. **回退到 1.3.1**：执行 `dsh plugin --profile web add @anonyjcy/dsh-j-space@1.3.1` 并重启 DSH Web，已有 `.jspace/` 记录可继续保留使用。
+4. 回退插件前先匹配宿主。DSH `0.3.0-rc.2` 和 `rc.4` 使用 J-Space `2.1.0`。回退 DSH 时请恢复同版本的数据备份。
 
 [旧版 CLI](<bin/cli.js>) 仅用于兼容管理 `$DSH_HOME/.agent-presets/j-space` 文件副本，不能反映现代 DSH 的双预设注册状态。完整变更见 [CHANGELOG.md](<CHANGELOG.md>)。
 
@@ -200,13 +208,13 @@ pnpm run test:lossless
 pnpm run test:upstream
 ```
 
-配合隔离安装的官方 DSH `0.3.0-rc.4` 宿主（`node_modules` 目录），可运行预设兼容、真实 Agent loop（含 `/goal`、开关覆盖、`/compact`、冷重启恢复、跨会话隔离）与 tarball 安装冒烟测试：
+配合隔离安装的官方 DSH `0.4.0-rc.1` 宿主（`node_modules` 目录），可运行预设兼容、真实 Agent loop（含 `/goal`、开关覆盖、`/compact`、冷重启恢复、跨会话隔离）与 tarball 安装冒烟测试：
 
 ```bash
-npm run test:host -- /path/to/isolated-host/node_modules 0.3.0-rc.4
+npm run test:host -- /path/to/isolated-host/node_modules 0.4.0-rc.1
 npm run test:native-host -- /path/to/isolated-host/node_modules
 npm pack
-npm run test:install -- /path/to/isolated-host/node_modules /absolute/anonyjcy-dsh-j-space-2.1.0.tgz 0.3.0-rc.4
+npm run test:install -- /path/to/isolated-host/node_modules /absolute/anonyjcy-dsh-j-space-2.2.0.tgz 0.4.0-rc.1
 ```
 
 </details>

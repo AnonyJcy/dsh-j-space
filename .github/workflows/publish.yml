@@ -49,16 +49,17 @@ jobs:
       - name: Lossless upstream tests
         run: npm run test:lossless
 
-      - name: Verify the same package against both supported DSH baselines
+      - name: Verify the packed plugin on DSH 0.4
         run: |
+          version=0.4.0-rc.1
+          host="$RUNNER_TEMP/host-$version"
           npm pack --pack-destination "$RUNNER_TEMP"
-          for version in 0.3.0-rc.2 0.3.0-rc.4; do
-            host="$RUNNER_TEMP/host-$version"
-            npm install --prefix "$host" --ignore-scripts --no-audit --no-fund "@deepseek-ai/dsh@$version"
-            npm run test:host -- "$host/node_modules" "$version"
-            npm run test:native-host -- "$host/node_modules"
-            npm run test:install -- "$host/node_modules" "$RUNNER_TEMP"/anonyjcy-dsh-j-space-*.tgz "$version"
-          done
+          tarball=("$RUNNER_TEMP"/anonyjcy-dsh-j-space-*.tgz)
+          test "${#tarball[@]}" = 1
+          npm install --prefix "$host" --ignore-scripts --no-audit --no-fund "@deepseek-ai/dsh@$version"
+          npm run test:host -- "$host/node_modules" "$version"
+          npm run test:native-host -- "$host/node_modules"
+          npm run test:install -- "$host/node_modules" "${tarball[0]}" "$version"
 
       - name: Publish tested package to npm (OIDC Trusted Publishing)
         run: npm publish "$RUNNER_TEMP"/anonyjcy-dsh-j-space-*.tgz --provenance --access public

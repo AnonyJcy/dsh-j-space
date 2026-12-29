@@ -39,8 +39,15 @@ describe('durable Native state', () => {
   it('recognizes only completed compaction with a matched replacement, once', () => {
     const start = event(1, 'compaction/start', { compactionId: 'cx' })
     const summary = event(2, 'compaction/summary', { compactionId: 'cx' })
-    const replacement = { ...event(3, 'user/message', {}), surfaceOp: { op: 'replace' }, sourceEventSeqs: [1, 2] }
+    const replacement = { ...event(3, 'user/message', { source: { kind: 'compact-checkpoint', compactionId: 'cx' } }), surfaceOp: { op: 'replace' }, sourceEventSeqs: [1, 2] }
     const end = event(4, 'compaction/end', { compactionId: 'cx' })
+    for (const source of [{ kind: 'user' }, { kind: 'compact-checkpoint', compactionId: 'other' }]) {
+      const unrelated = { ...replacement, data: { source } }
+      expect(projectState('a', [start, summary, unrelated, end]).compactionSeq).toBe(-1)
+    }
+    for (const sourceEventSeqs of [[1], [2]]) {
+      expect(projectState('a', [start, summary, { ...replacement, sourceEventSeqs }, end]).compactionSeq).toBe(-1)
+    }
     expect(projectState('a', [start, summary, end]).compactionSeq).toBe(-1)
     expect(projectState('a', [start, summary, replacement, { ...end, data: { compactionId: 'cx', error: {} } }]).compactionSeq).toBe(-1)
     expect(projectState('a', [start, summary, replacement, end, { ...end, seq: 5 }]).compactionSeq).toBe(4)

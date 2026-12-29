@@ -8,6 +8,14 @@
 
 > **J-Space** provides two DeepSeek Harness (DSH) presets. **J-Space Native** enhances `/goal` with milestone guidance, compaction recovery, file-digest revalidation and subagent review. **J-Space Classic** preserves the upstream SV1 protocol and Python controller.
 
+## Using J-Space on DSH 0.4
+
+**Pair DSH `0.4.0-rc.1` with J-Space `2.2.0`.** On DSH 0.3, pin `@anonyjcy/dsh-j-space@2.1.0`. The benchmark below reports results from its original host.
+
+- Native and Classic follow the Standard preset for progress updates and subagent spawn, fork and control. DSH manages Team services. The legacy `workflow` tool has been removed.
+- DSH 0.4 may quote recent dialogue inside a compression checkpoint. Native checks the source, compaction ID and event links before restoring a task. Quoted text alone cannot trigger recovery.
+- If upgrading a locally patched copy, install the release in the same Web profile and restart. Back up any custom `config.plugins` overrides and remove `workflow-ptc` and `tool-workflow` from them. Start a fresh Native session with `/goal`, record a milestone, run `/compact` and ask the model to call `jspace_status` to confirm progress.
+
 ---
 
 ## Dual-preset architecture
@@ -33,16 +41,16 @@ Both presets build from the same DSH standard baseline, point to isolated skill 
 
 ## Quick start in 3 steps
 
-**Requirements**: Recommended DSH `0.3.0-rc.4`, also tested with `0.3.0-rc.2` (Cordis `4.2.1`) and Node.js `^24.22.3 || >=26.13.1`. **J-Space Native** does not require Python; Python `3.10+` is only needed for **J-Space Classic** (`control.py`) or upstream integrity scripts.
+**Requirements** — DSH `0.4.0-rc.1`, Cordis `4.3.0` and Node.js `^24.22.3 || >=26.13.1`. **J-Space Native** does not require Python; Python `3.10+` is only needed for **J-Space Classic** (`control.py`) or upstream integrity scripts.
 
 **1. Add the plugin to DSH**
 
 ```bash
 # Skip this if you already have the matching DSH version installed
-npm install -g @deepseek-ai/dsh@0.3.0-rc.4
+npm install -g @deepseek-ai/dsh@0.4.0-rc.1
 
 # Replace `web` with your profile name if you use a custom one
-dsh plugin --profile web add @anonyjcy/dsh-j-space@2.1.0
+dsh plugin --profile web add @anonyjcy/dsh-j-space@2.2.0
 ```
 
 **2. Restart DSH Web**
@@ -160,10 +168,10 @@ We sampled 8 medium-difficulty problems from [Aider-AI/polyglot-benchmark](https
 <details>
 <summary>Upgrading from 1.x to 2.x and rollback</summary>
 
-1. **Upgrade**: Run `dsh plugin --profile web add @anonyjcy/dsh-j-space@2.1.0` in the same profile and restart DSH Web.
+1. **Upgrade**: Run `dsh plugin --profile web add @anonyjcy/dsh-j-space@2.2.0` in the same profile and restart DSH Web.
 2. **Preset IDs & existing ledgers**: `j-space` now maps to **J-Space Native**. Existing `.jspace/control.json` files are **not** auto-migrated; finish in-progress Classic tasks under **J-Space Classic** (`j-space-classic`).
 3. **Custom overrides**: If you override `preset-j-space`'s `config.plugins`, update `skill-filesystem` to `native/skills` and include `{ id: 'j-space-runtime', name: '@anonyjcy/dsh-j-space/runtime', config: {} }`.
-4. **Rollback to 1.3.1**: Run `dsh plugin --profile web add @anonyjcy/dsh-j-space@1.3.1` and restart DSH Web. Existing `.jspace/` records remain intact.
+4. Match the plugin to the host when rolling back. Use J-Space `2.1.0` with DSH `0.3.0-rc.2` or `rc.4`. If downgrading DSH, restore data backed up on that host version.
 
 The [legacy CLI](<bin/cli.js>) only manages the legacy `$DSH_HOME/.agent-presets/j-space` file copy and does not reflect modern DSH dual-preset registration. Full release notes are in [CHANGELOG.md](<CHANGELOG.md>).
 
@@ -200,13 +208,13 @@ pnpm run test:lossless
 pnpm run test:upstream
 ```
 
-Against an isolated DSH `0.3.0-rc.4` installation (`node_modules` directory), run the host-compatibility, real Agent-loop (`/goal`, settings overrides, `/compact`, cold resume, dual-session isolation), and tarball install smoke suites:
+Against an isolated DSH `0.4.0-rc.1` installation (`node_modules` directory), run the host-compatibility, real Agent-loop (`/goal`, settings overrides, `/compact`, cold resume, dual-session isolation), and tarball install smoke suites:
 
 ```bash
-npm run test:host -- /path/to/isolated-host/node_modules 0.3.0-rc.4
+npm run test:host -- /path/to/isolated-host/node_modules 0.4.0-rc.1
 npm run test:native-host -- /path/to/isolated-host/node_modules
 npm pack
-npm run test:install -- /path/to/isolated-host/node_modules /absolute/anonyjcy-dsh-j-space-2.1.0.tgz 0.3.0-rc.4
+npm run test:install -- /path/to/isolated-host/node_modules /absolute/anonyjcy-dsh-j-space-2.2.0.tgz 0.4.0-rc.1
 ```
 
 </details>

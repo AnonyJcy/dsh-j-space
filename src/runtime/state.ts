@@ -270,7 +270,12 @@ function foldCompaction(state: NativeState, event: NativeEvent): NativeState {
   const d = object(event.data)
   const active = state.compacting
   if (type === 'user/message') {
-    if (!active?.summary || object(event.surfaceOp).op !== 'replace' || !event.sourceEventSeqs?.includes(active.start)
+    // DSH 0.4 can quote prior turns inside a checkpoint. Only its own
+    // typed source and event links identify a replacement, never the text.
+    const source = object(d.source)
+    if (!active || active.summary === undefined || source.kind !== 'compact-checkpoint'
+      || source.compactionId !== active.id || object(event.surfaceOp).op !== 'replace'
+      || !event.sourceEventSeqs?.includes(active.start)
       || !event.sourceEventSeqs.includes(active.summary)) return state
     return { ...state, lastSeq: seq, compacting: { ...active, replaced: true } }
   }

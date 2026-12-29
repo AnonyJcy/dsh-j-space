@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.2.0 — 2026-12-29
+
+- Target DSH 0.4.0-rc.1 and Cordis 4.3.0. Users on DSH 0.3 should pin 2.1.0.
+- Align Native and Classic with Standard progress updates and the flat subagent tool set. Remove the obsolete Workflow engine and tools.
+- Match compact checkpoints to their originating compaction before restoring Native state. Test quoted history, failed compaction, cold resume, and session isolation.
+- Refresh the bilingual installation guide and plugin details. Test the release tarball against the 0.4 host before npm publication.
+
 ## 2.1.0 — 2026-12-20
 
 - Expose Native settings through a host-level Schemastery entry, add independent Goal guidance and tag switches, and verify rc.2 and rc.4.

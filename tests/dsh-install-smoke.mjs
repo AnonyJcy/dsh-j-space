@@ -75,11 +75,13 @@ assert.equal(projection.schema.anyOf[0].properties.continuousMode.default, 'stan
 for (const lang of ['zh', 'en']) {
   const { meta } = fromProfile(`${packageName}/locale/${lang}.json`)
   assert.equal(meta.title, 'J-Space')
-  assert(meta.description.includes('/goal'))
+  assert(meta.description.includes('/goal') && meta.description.includes('0.4'))
   assert(fromProfile(`${packageName}/settings/locale/${lang}.json`).meta.title)
   assert.equal(fromProfile.resolve(`${packageName}/settings/icon`), fromProfile.resolve(`${packageName}/icon`))
   const doc = join(packageRoot, meta.detail)
-  assert.match(readFileSync(doc, 'utf8').trim(), /^!\[[^\n]+\]\(progress\.svg\)$/)
+  const detail = readFileSync(doc, 'utf8')
+  assert.match(detail, /^!\[[^\n]+\]\(progress\.svg\)$/m)
+  for (const term of ['0.4.0-rc.1', '/goal', 'jspace_status', 'Classic']) assert(detail.includes(term))
   assert.match(readFileSync(join(dirname(doc), 'progress.svg'), 'utf8'), /viewBox="0 0 640 300"/)
 }
 const { parseEntryYaml: parse } = await importHost('@deepseek-ai/cordis-plugin-include')
@@ -102,7 +104,7 @@ for (const presetId of presets) {
   }
   // Core tools are present only once within this agent's standing composition;
   // other shipped presets are intentionally separate capabilities, not duplicates.
-  for (const id of ['tool-bash', 'tool-fs', 'tool-fs-search', 'tool-jobs', 'tool-skill', 'tool-workflow', 'tool-document', 'tool-cordis', ...delegationRows]) {
+  for (const id of ['tool-bash', 'tool-fs', 'tool-fs-search', 'tool-jobs', 'tool-skill', 'progress-updates', 'tool-document', 'tool-cordis', ...delegationRows]) {
     assert.equal(local.filter(row => row.id === id).length, 1, id)
     assert.equal(all.filter(row => row.id === id && !row.disabled).length, 0, `${id} must not also be host mounted`)
   }
@@ -178,13 +180,14 @@ async function checkPreset(ctx, presetId) {
         const assembly = await ctx.systemPrompt.assemble({ agent, scope: agent, modelSelection, toolStep })
         assert.match(renderPrompt(assembly), native ? /jspace-smoke-model.*J-Space Native/ : /jspace-smoke-model.*J-Space Cognition Suite/)
         const names = assembly.tools.map(tool => tool.name)
+        assert(!names.includes('workflow'), 'Removed DSH workflow must stay absent')
         for (const name of nativeTools) assert.equal(names.includes(name), native, `${presetId} scopes ${name}`)
         // The document plugin activates with the preset but waits for the office skill.
         for (const name of ['document_render', 'document_convert', 'document_recalculate']) {
           assert(!names.includes(name), name + ' must stay hidden before office skill activation')
         }
         assert.equal(new Set(names).size, names.length, 'Model tool catalog has no duplicate names')
-        for (const name of ['bash', 'read', 'glob', 'grep', 'skill', 'workflow', 'cordis_inspect', 'plugin_manager', 'apply_patch', ...delegationTools]) {
+        for (const name of ['bash', 'read', 'glob', 'grep', 'skill', 'cordis_inspect', 'plugin_manager', 'apply_patch', ...delegationTools]) {
           assert.equal(names.filter(tool => tool === name).length, 1, `Tool ${name} appears once with Team ${teamEnabled ? 'on' : 'off'}`)
         }
         for (const name of teamTools) assert.equal(names.includes(name), teamEnabled, `Team mode gates ${name}`)
